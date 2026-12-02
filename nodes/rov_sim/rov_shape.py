@@ -27,6 +27,7 @@ JAW_HALF = 0.0125                          # half a jaw's thickness
 JAW_LEN, TIP_LEN, TIP_BEND = 0.14, 0.055, 0.55
 JAW_SWING = 0.7                            # radians each jaw swings outward when the claw is fully open
 JAW_Z = -0.25                              # the claw rides on the bottom bar
+WRIST_MAX = math.pi / 2                    # the claw's roll at a wrist of 1.0 (same as rov_physics.py)
 
 
 def _dot(a, b):
@@ -95,7 +96,7 @@ def capsules(rov):
     """The ROV's solid parts in WORLD coordinates, as (a, b, radius, tag): a and b are (x, y, up) end points.
     tag is "frame", "thruster", "nose" or "claw" so callers can ignore the parts that are meant to touch something
     (the nose hooking a ring, the jaws gripping one)."""
-    key = (rov.x, rov.y, rov.depth, rov.yaw, rov.pitch, rov.claw, rov.tool, rov.thrusters)
+    key = (rov.x, rov.y, rov.depth, rov.yaw, rov.pitch, rov.claw, getattr(rov, "wrist", 0.0), rov.tool, rov.thrusters)
     cached = getattr(rov, "_shape_cache", None)
     if cached and cached[0] == key:
         return cached[1]
@@ -149,12 +150,17 @@ def capsules(rov):
         add((0.25, 0, JAW_Z), (0.37, 0, JAW_Z), 0.013, "claw")                            # arm
         add((0.37, 0, JAW_Z), (0.42, 0, JAW_Z), 0.03, "claw")                             # palm
         th = JAW_SWING * rov.claw
+        psi = getattr(rov, "wrist", 0.0) * WRIST_MAX
+        cw, sw = math.cos(psi), math.sin(psi)
+
+        def roll(p):                                     # the jaws lie in a plane through the claw's axis; the wrist turns that plane
+            return (p[0], p[1] * cw, JAW_Z + p[1] * sw)
         for sgn in (1, -1):                              # +1 = left jaw, -1 = right jaw
             hinge = (JAW_X0, sgn * JAW_Y0, JAW_Z)
             end1 = (hinge[0] + JAW_LEN * math.cos(th), hinge[1] + sgn * JAW_LEN * math.sin(th), JAW_Z)
             end2 = (end1[0] + TIP_LEN * math.cos(th - TIP_BEND), end1[1] + sgn * TIP_LEN * math.sin(th - TIP_BEND), JAW_Z)
-            add(hinge, end1, JAW_HALF, "claw")
-            add(end1, end2, JAW_HALF, "claw")
+            add(roll(hinge), roll(end1), JAW_HALF, "claw")
+            add(roll(end1), roll(end2), JAW_HALF, "claw")
 
     rov._shape_cache = (key, out)
     return out

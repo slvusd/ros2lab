@@ -8,7 +8,7 @@
 //   CLAW   a catch point between the open jaws and the claw commanded closed: held rigidly in front of the ROV until the claw is opened.
 // Hand-over: the crew can take an item from the ROV (`toDeck`) and give it back (`giveTo`): see scout2026.js for the keys. Held items add no force to the ROV (under 5 N).
 import { POOL_MAX_DEPTH, POOL_REGIONS, floorAt } from "../../sim/physics.js";
-import { JAW_HALF, JAW_SWING, JAW_X0, JAW_Y0, JAW_Z, NOSE_PTS } from "../../sim/shape.js";
+import { JAW_HALF, JAW_SWING, JAW_X0, JAW_Y0, JAW_Z, NOSE_PTS, WRIST_MAX } from "../../sim/shape.js";
 import { Pushable } from "../../sim/pushable.js";
 
 export const NOSE_TIP = NOSE_PTS[NOSE_PTS.length - 1];            // [ahead, up] of the nose's tip from the ROV's middle
@@ -30,9 +30,11 @@ export function inJaws(rov, p, r = 0.02) {
   const c = Math.cos(rov.yaw), s = Math.sin(rov.yaw), cp = Math.cos(rov.pitch), sp = Math.sin(rov.pitch);
   const dx = p[0] - rov.x, dy = p[1] - rov.y, fwd = c * dx + s * dy, left = -s * dx + c * dy, up = p[2] + rov.depth;
   const fx = fwd * cp - up * sp, fz = fwd * sp + up * cp;
-  if (!(JAW_X0 <= fx && fx <= JAW_X1) || Math.abs(fz - JAW_Z) > 0.035) return false;
+  const psi = (rov.wrist || 0) * WRIST_MAX, dz = fz - JAW_Z;                         // the claw may be rolled: look at the point in the claw's own frame
+  const sideways = left * Math.cos(psi) + dz * Math.sin(psi), across = -left * Math.sin(psi) + dz * Math.cos(psi);
+  if (!(JAW_X0 <= fx && fx <= JAW_X1) || Math.abs(across) > 0.035) return false;
   const opening = JAW_Y0 + (fx - JAW_X0) * Math.sin(JAW_SWING * rov.claw) - JAW_HALF;
-  return Math.abs(left) + r <= opening + 1e-9;
+  return Math.abs(sideways) + r <= opening + 1e-9;
 }
 
 export class Carryable extends Pushable {
@@ -72,7 +74,7 @@ export class Carryable extends Pushable {
     this.held = null;                                                          // null | "nose" | "claw"
     this.supported = false;
     this.dwell = 0.0; this.prev_claw = 0.0; this.cooldown = 0.0; this.need_clear = false; this.support_t = 0.0;
-    this.rel = [0, 0, 0, 0]; this.hang_yaw = 0.0;
+    this.rel = [0, 0, 0, 0]; this.hang_yaw = 0.0; this.roll = 0.0;
     this.rested_at = [this.x, this.y];
     this.depth = this.home_pose ? this._floor_here() : 0.0;                    // the depth of its BASE (on the floor: the floor's depth)
     this.stuck_to = null;                                                      // stuck (Velcro) to something that holds it for good, e.g. "icebergA"
@@ -150,6 +152,7 @@ export class Carryable extends Pushable {
   release(rov) {
     if (this.held === "claw" && rov.claw_holder === this) rov.claw_holder = null;
     if (rov.mission_carry === this) rov.mission_carry = null;
+    this.roll = 0.0;
     this.held = null; this.mode = this.stuck_to ? "stuck" : "sink"; this.supported = false; this.cooldown = Carryable.COOLDOWN; this.need_clear = true;
     this.rested_at = [this.x, this.y];
     this.pvx = this.pvy = this.pw = 0.0;
@@ -163,6 +166,7 @@ export class Carryable extends Pushable {
       this.x = rov.x + c * rx - s * ry; this.y = rov.y + s * rx + c * ry;
       this.depth = -(-rov.depth + rz - up);                                    // base depth below the catch point
       this.yaw = rov.yaw + ryaw;
+      this.roll = rov.wrist || 0;                                             // it rolls with the wrist (drawn by the page: -1 .. 1 is a quarter turn each way)
       return;
     }
     const tip = noseTip(rov), floor = this._floor_here();
@@ -213,7 +217,7 @@ export class Carryable extends Pushable {
   }
 
   state() {
-    return { type: this.type, id: this.id, kind: this.kind, x: this.x, y: this.y, depth: this.depth, yaw: this.yaw, mode: this.mode, held: this.held,
+    return { type: this.type, id: this.id, kind: this.kind, x: this.x, y: this.y, depth: this.depth, yaw: this.yaw, roll: this.roll, mode: this.mode, held: this.held,
       r: this.constructor.RADIUS, h: this.constructor.BODY_HIGH, catches: this.catches.map((c) => ({ id: c.id, up: c.up, kind: c.kind })) };
   }
 }

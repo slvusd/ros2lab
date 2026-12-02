@@ -26,10 +26,10 @@ export function setupMissionHud({ backend, toast }) {
   const style = document.createElement("style"); style.textContent = CSS; document.head.appendChild(style);
   const panel = document.createElement("div"); panel.id = "mission"; panel.setAttribute("aria-label", "Mission score board and clock");
   panel.innerHTML = `<div class="top"><span class="clock" id="mclock">10:00</span><span class="score"><span id="mscore">0 / 0</span><button class="fold" id="mfold" title="Show or hide the list of tasks">\u25be</button></span></div><div class="mtitle" id="mtitle"></div><div class="state" id="mstate"></div><div id="mlist"></div>
-    <div class="hint">G: at the stairs the crew takes what the ROV carries; anywhere else it lets go of it &nbsp; Tab: inventory</div>`;
+    <div class="hint">G: at the stairs the crew takes what the ROV carries; anywhere else it lets go of it &nbsp; I: inventory</div>`;
   (document.getElementById("rightcol") || document.body).appendChild(panel);
   const inv = document.createElement("div"); inv.id = "minv";
-  inv.innerHTML = `<div class="box" role="dialog" aria-label="Inventory"><h2>Inventory</h2><div class="sub" id="minvsub"></div><div id="minvlist"></div><div class="sub" style="margin-top:8px">&uarr; &darr; choose, Enter gives it to the ROV, Esc or Tab closes</div></div>`;
+  inv.innerHTML = `<div class="box" role="dialog" aria-label="Inventory"><h2>Inventory</h2><div class="sub" id="minvsub"></div><div id="minvlist"></div><div class="sub" style="margin-top:8px">&uarr; &darr; choose, Enter gives it to the ROV, Esc or I closes</div></div>`;
   document.body.appendChild(inv);
   const $ = (id) => document.getElementById(id);
   let folded = false;
@@ -69,7 +69,7 @@ export function setupMissionHud({ backend, toast }) {
   window.addEventListener("keydown", (e) => {                                   // (capture phase: while the inventory is open it gets the keys, the page does not)
     if (!open) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.code === "Escape" || e.code === "Tab") show(false);
+    if (e.code === "Escape" || e.code === "Tab" || e.code === "KeyI") show(false);
     else if (e.code === "ArrowDown") { sel = Math.min(items.length - 1, sel + 1); drawInv(); }
     else if (e.code === "ArrowUp") { sel = Math.max(0, sel - 1); drawInv(); }
     else if (e.code === "Enter") give(sel);

@@ -18,6 +18,11 @@ import rov_current
 import rov_physics
 from rov_physics import POOL_REGIONS, Rov
 
+# These tests check mechanics (mixing, geometry, grips, the stairs), not how fast the ROV goes, and their numbers were made when the thrusters were 3.7 times stronger
+# (SIDE_THRUST and VERT_THRUST 0.5, BUOYANCY 1.5: see rov_physics.py). They run at that strength; test_realistic_speeds in test_physics.py checks the speeds the page has now.
+rov_physics.SIDE_THRUST, rov_physics.VERT_THRUST, rov_physics.BUOYANCY = 0.5, 0.5, 1.5
+rov_physics.BUOYANCY_MODES.update({"positive": 1.5, "negative": -1.5})
+
 DT = 1 / 60
 MAIN = max(POOL_REGIONS, key=lambda r: r[4])
 WALL_Y = MAIN[3]

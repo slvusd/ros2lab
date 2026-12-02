@@ -2,7 +2,7 @@
 // Coordinates: sim x = forward, y = left, depth = down  ->  three.js (x, -depth, -y).
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
-import { GAME_KEYS, SWITCHES, computeCommand, switchPositions, switchValues } from "./controls.js";
+import { GAME_KEYS, SWITCHES, computeCommand, mouseStickFrom, wheelStrafe, switchPositions, switchValues } from "./controls.js";
 import { MAX_RINGS, parseConfig, toQuery, poolSizeText, startView } from "./config.js";
 import { layoutFor } from "./sim/physics.js";
 import { deckEye, nearestSide } from "./deckcam.js";                      // (the thruster layouts: the same table the server uses; the state carries its own)
@@ -215,7 +215,7 @@ function wallSegments() {
   return segs;
 }
 
-let sceneryMod = null, scenery = null, deckBox = null;      // quiet scenery far away (scenery.js, optional); the pool is built again once it has loaded
+let sceneryMod = null, scenery = null, deckBox = null, lastScore = null;      // quiet scenery far away (scenery.js, optional); the pool is built again once it has loaded
 if (cfg.scenery) import("./scenery.js").then((m) => { sceneryMod = m; buildPool(); }).catch(() => { /* no scenery */ });
 function buildPool() {
   pool.clear();
@@ -830,6 +830,7 @@ function updateHud() {
   const nHooked = rings.filter((p) => p.hooked).length;
   $("claw").textContent = tool === "nose" ? "(nose: fixed)" :
     Math.round(state.claw * 100) + "% open" + (rings.some((p) => p.held) ? " (holding 1 ring)" : rings.some((p) => p.inJaws) ? " (ring between jaws: close!)" : "");
+  if (tool === "claw" && Math.abs(state.wrist || 0) > 0.02) $("claw").textContent += `, rolled ${Math.round((state.wrist || 0) * 90)}\u00b0`;
   if (tool === "nose") $("claw").textContent = nHooked ? `nose: ${nHooked} ring${nHooked > 1 ? "s" : ""} hooked` : "nose: fixed";
   const im = state.imu;
   if (im) {
@@ -864,11 +865,13 @@ function updateHud() {
 
 // ---------- keyboard (only when the server is keyboard_sim.py: state.keys) ----------
 const held = new Set();
-let clawCmd = 0, lastSent = "";
+let clawCmd = 0, wristCmd = 0, lastSent = "";
 let hOnly = cfg.controls !== "all";                                            // "H-bridge only": only the three switches work (H key / the badge on the box)
-const hLocked = cfg.explicit.has("controls");                 // ?controls= in the address decides the mode: the H key and the badge do nothing then
+const isRanger = /^ranger/.test(cfg.mission);                   // RANGER vehicles are not limited to the H-bridge box: no switch box, no H key, every key works
+const hLocked = cfg.explicit.has("controls") || isRanger;                 // ?controls= in the address decides the mode: the H key and the badge do nothing then
 try { hOnly = localStorage.getItem("rovHOnly") === "on"; } catch (e) { /* no storage: keep default */ }
 if (hLocked) hOnly = cfg.controls !== "all";
+if (isRanger) { hOnly = false; $("switchbox").style.display = "none"; $("help-h").style.display = "none"; }       // (the arrow keys still work, as keys)
 function setHOnly(on, send = true) {
   hOnly = on;
   if (!hLocked) try { localStorage.setItem("rovHOnly", on ? "on" : "off"); } catch (e) { /* ignore */ }
@@ -879,8 +882,41 @@ function setHOnly(on, send = true) {
   if (send) sendCommand();                                    // thrusters held by an extra key stop at once
 }
 const pointerSw = [0, 0, 0];                                  // the on-screen switch box: -1 / 0 / +1 per switch while the mouse holds it
+// Alt (Option) + the mouse is a joystick: while Alt is held, how far the mouse has moved since Alt went down sets the speed: up / down = forward / reverse, left / right = turn (a long move is full power,
+// a short one is slow). Let go of Alt and it stops. Added to the keys and to a game controller's sticks; the arrow keys work as always.
+let altDown = false, altOrigin = null, lastMouse = [0, 0], mouseStick = null, altHinted = false, wheelSlide = 0, wheelAt = 0;     // wheelSlide: a two-finger sideways swipe while Alt is held slides the ROV sideways (6 or 8 thrusters)
+const withMouse = (pad0) => { const pad = wheelSlide ? { ...(pad0 || { fwd: 0, turn: 0, up: 0, strafe: 0 }), strafe: Math.max(-1, Math.min(1, (pad0 ? pad0.strafe : 0) + wheelSlide)) } : pad0; const ms = mouseStick && wheelSlide ? { ...mouseStick, strafe: 0 } : mouseStick; return mix2(pad, ms); };
+const mix2 = (pad, mouseStick) => (!mouseStick ? pad : !pad ? mouseStick : { fwd: Math.max(-1, Math.min(1, pad.fwd + mouseStick.fwd)), turn: Math.max(-1, Math.min(1, pad.turn + mouseStick.turn)), up: pad.up, strafe: pad.strafe });
+function altStick(on) {
+  if (on === altDown) return;
+  altDown = on; altOrigin = on ? [...lastMouse] : null;
+  if (on && !altHinted) { altHinted = true; toast("Alt + mouse: up / down = forward / back, left / right = turn; a two-finger swipe left / right = slide sideways (a longer move is faster)"); }
+  else if (!on && (mouseStick || wheelSlide)) { mouseStick = null; wheelSlide = 0; sendCommand(); }
+}
+window.addEventListener("mousemove", (e) => {
+  lastMouse = [e.clientX, e.clientY];
+  if (!altDown || !altOrigin) return;
+  if (!e.altKey) { altStick(false); return; }                                                    // (Alt was let go while the page was not looking)
+  const s = mouseStickFrom(e.clientX - altOrigin[0], e.clientY - altOrigin[1]);
+  if (JSON.stringify(s) !== JSON.stringify(mouseStick)) { mouseStick = s; sendCommand(); }
+});
+window.addEventListener("keydown", (e) => { if ((e.code === "AltLeft" || e.code === "AltRight") && state.keys && !document.getElementById("configui")) { e.preventDefault(); altStick(true); } });
+window.addEventListener("keyup", (e) => { if (e.code === "AltLeft" || e.code === "AltRight") altStick(false); });
+window.addEventListener("blur", () => altStick(false));
+window.addEventListener("wheel", (e) => {                                                          // Alt + a two-finger swipe left / right: slide sideways. With Alt down the wheel never zooms the view
+  if (!e.altKey || !state.keys || document.getElementById("configui")) return;
+  e.preventDefault(); e.stopPropagation();                                                         // (a swipe is never perfectly sideways: all of it is ours, or the little up / down part would zoom)
+  const now = performance.now();
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) && now - wheelAt > 250) return;                      // a mostly up / down scroll that is not part of a sideways swipe: nothing
+  if (!altDown) altStick(true);
+  const inverted = e.webkitDirectionInvertedFromDevice ?? /Mac/.test(navigator.platform);
+  wheelSlide = wheelStrafe(e.deltaX, inverted); wheelAt = now;
+  sendCommand();
+}, { passive: false, capture: true });
+let gamepadMod = null, padAnalog = null, padKey = "", padSeen = false, padA = false, padX = false;      // a game controller (gamepad.js, optional): its sticks are added to the keys' command
+import("./gamepad.js").then((m) => { gamepadMod = m; }).catch(() => { /* no gamepad support */ });
 function sendCommand() {
-  const body = JSON.stringify(computeCommand(held, pointerSw, clawCmd, { hOnly, thrusters: state.thrusters || 4 }));
+  const body = JSON.stringify(computeCommand(held, pointerSw, clawCmd, { hOnly, thrusters: state.thrusters || 4, analog: withMouse(padAnalog), wrist: wristCmd }));
   if (body === lastSent) return;
   lastSent = body;
   backend.cmd(JSON.parse(body));
@@ -897,14 +933,16 @@ window.addEventListener("keydown", (e) => {
   if (missionHud && missionHud.modal) return;                          // the inventory is open: it has the keyboard
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === "KeyV" && !e.repeat) { resetView(); return; }
+  if (e.code === "Semicolon" && !e.repeat) { const went = !!backend.fishLeap && backend.fishLeap(); toast(went ? "Fish leap (the ; key is only for testing)" : "No fish to leap (it is off, or already leaping)"); return; }       // TEMPORARY: watch the fish leap without scoring
   if (eelDead()) { e.preventDefault(); return; }
   if (e.code === "KeyP" && !e.repeat && missionView && missionView.hasLabels !== false) { toggleLabels(); return; }                      // plaques on the floor beside each prop
   if (backend.features.mission && !e.repeat) {                                // the mission's crew keys
     if (e.code === "KeyG") { backend.missionDeliver(); return; }
-    if (e.code === "Tab" && missionHud) { e.preventDefault(); missionHud.toggleInventory(); return; }
+    if ((e.code === "KeyI" || e.code === "Tab") && missionHud) { e.preventDefault(); missionHud.toggleInventory(); return; }
   }
   if (e.code === "KeyL" && !e.repeat) { if (backend.features.eel) backend.summonEel(); return; }
   if (e.code === "KeyB" && !e.repeat) { nextBuoyancy(); return; }
+  if (e.code === "Slash" && !e.repeat) { wristCmd = 0; sendCommand(); return; }                  // / centres the claw's roll
   if (e.code === "KeyT" && !e.repeat) { if (backend.features.claw) setTool(tool === "claw" ? "nose" : "claw"); return; }
   if (e.code === "KeyN" && !e.repeat) { if (backend.features.rings) dropRing(); return; }
   if (e.code === "KeyJ" && !e.repeat) {
@@ -1143,7 +1181,7 @@ $("fx").addEventListener("click", () => setFx(!fx));
 setFx(fx);
 $("reset").addEventListener("click", () => {
   backend.reset();
-  held.clear(); clawCmd = 0; sendCommand();
+  held.clear(); clawCmd = 0; wristCmd = 0; sendCommand();
 });
 setView(startView(location.search, cfg.mission));                 // /?view=orbit|deck|follow|top (a mission starts on the deck)
 { const c = new URLSearchParams(location.search).get("cam");               // e.g. /?cam=6,-1,0
@@ -1221,12 +1259,34 @@ function frame(now) {
   for (const t of rig) t.node.userData.prop.rotation.y += -(state[t.name] || 0) * 40 * dt;
   // claw jaws swing outward to open (0 closed .. 0.7 rad open)
   for (const { jaw, sgn } of jaws) jaw.rotation.y = -sgn * shown.claw * 0.7;
+  claw.rotation.x = (shown.wrist || 0) * Math.PI / 2;                          // the wrist: the whole claw rolls about its own axis (, and . keys)
 
   const ex = new THREE.Vector3(1, 0, 0), ey = new THREE.Vector3(0, 1, 0);
   const dClaw = (held.has("BracketRight") ? 1 : 0) - (held.has("BracketLeft") ? 1 : 0);   // [ ] nudge the servo
   if (dClaw && state.keys && backend.features.claw) {
     clawCmd = clamp01(clawCmd + dClaw * 0.8 * dt);
     if (now - lastClawSend > 50) { lastClawSend = now; sendCommand(); }
+  }
+  if (wheelSlide && now - wheelAt > 120) { wheelSlide = 0; sendCommand(); }                         // the swipe has stopped: stop sliding
+  const dWrist = (held.has("Period") ? 1 : 0) - (held.has("Comma") ? 1 : 0);        // , and . roll the claw (the command stays where you leave it; the / key centres it)
+  if (dWrist && state.keys && backend.features.claw) {
+    wristCmd = Math.max(-1, Math.min(1, wristCmd + dWrist * 0.8 * dt));
+    if (now - lastClawSend > 50) { lastClawSend = now; sendCommand(); }
+  }
+  if (gamepadMod) {                                                              // a game controller: sticks drive, RB / LB the claw, A = G, X = nose / claw
+    const g = gamepadMod.readPads();
+    if (g && !padSeen) { padSeen = true; toast(`Gamepad connected: ${g.id}${g.standard ? "" : " (not the standard layout: some buttons may differ)"}`); }
+    else if (!g && padSeen) { padSeen = false; toast("Gamepad disconnected"); }
+    const live = !!g && !!state.keys && !eelDead() && !(missionHud && missionHud.modal);
+    const an = live ? { fwd: g.fwd, turn: g.turn, up: g.up, strafe: g.strafe } : null, key = an ? JSON.stringify(an) : "";
+    if (key !== padKey) { padKey = key; padAnalog = an; sendCommand(); }
+    if (live) {
+      if (g.wrist && backend.features.claw) { wristCmd = Math.max(-1, Math.min(1, wristCmd + g.wrist * 0.8 * dt)); if (now - lastClawSend > 50) { lastClawSend = now; sendCommand(); } }
+      if (g.claw && backend.features.claw) { clawCmd = clamp01(clawCmd + g.claw * 0.8 * dt); if (now - lastClawSend > 50) { lastClawSend = now; sendCommand(); } }
+      if (g.a && !padA && backend.features.mission) backend.missionDeliver();
+      if (g.x && !padX && backend.features.claw) setTool(tool === "claw" ? "nose" : "claw");
+    }
+    padA = !!g && g.a; padX = !!g && g.x;
   }
   for (const t of rig) emit(bubbles[t.name], t.node, t.axis, state[t.name] || 0, dt);
   for (const k in bubbles) stepBubbles(bubbles[k], dt);
@@ -1249,6 +1309,9 @@ function frame(now) {
   if (eels) eels.update(state.props, dt, t, rov);
   if (missionHud) missionHud.update(state);
   if (missionView) { missionView.update(state.props, dt, t, floorAt); }
+  { const mp = (state.props || []).find((p) => p.type === "mission"), tot = mp ? mp.board.total : null;           // something scored (the points went up): the pool's fish leaps out of the water and flips
+    if (tot !== null && lastScore !== null && tot > lastScore && backend.fishLeap) backend.fishLeap();
+    lastScore = tot; }
   if (scenery) scenery.update(t);
   { const eel = eelProp(); if (eel && eel.zap) wobble = Math.max(wobble, 0.9); }        
   if (jets) jets.update(state.props, dt);

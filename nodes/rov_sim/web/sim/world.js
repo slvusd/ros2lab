@@ -20,6 +20,7 @@ export class World {
       if ((c[k] ?? 0) !== (prev[k] ?? 0)) this.rov.set_cmd(k, c[k] ?? 0);
     }
     if ((c.claw ?? 0) !== (prev.claw ?? 0)) this.rov.claw_target = clamp(Number(c.claw ?? 0), 0.0, 1.0);
+    if ((c.wrist ?? 0) !== (prev.wrist ?? 0)) this.rov.wrist_target = clamp(Number(c.wrist ?? 0), -1.0, 1.0);
     this._prev = { ...c };
   }
   /** The page's N key: a new ring at (x, y). Returns the ring, or null (no rings add-on loaded, or the pool is full). */

@@ -79,7 +79,7 @@ and stays inside its rectangle); the crab only adds the walking. A rock or a lob
 
 **Settings (`?config`):** add `?config` to the page address (or use *Set up the pool* in the Help page) for a panel that sets the options and gives you a link to share;
 each setting is also a plain address option: `controls=all|h|h-hidden` (all keys / H-circuit only, locked / H-circuit only with every other control hidden),
-`fish=on|off`, `rings=0..5` (3), `speed=0.25..4` (1: the red and green thrusters' power), `thrusters=3|4|6|8` (4), `poollength=1|2` (x 6 m), `poolwidth=1|2|3` (x 3 m), `pooldepth=2|3|4|6` (m; browser only, the Python pool stays 2 m), `camera=on|off`. They live in `web/config.js` (parsing and limits, tested) and
+`fish=on|off`, `rings=0..5` (3), `speed=0.25..4` (1: the red and green thrusters' power; 1 is about 0.35 m/s forward at full power, `speed=3.7` is the old, 2.5 times faster pace), `thrusters=3|4|6|8` (4), `poollength=1|2` (x 6 m), `poolwidth=1|2|3` (x 3 m), `pooldepth=2|3|4|6` (m; browser only, the Python pool stays 2 m), `camera=on|off`. They live in `web/config.js` (parsing and limits, tested) and
 `web/configui.js` (the panel); `physics.js` `setPool()` resizes the main pool. The pool size is a browser-version feature for now: Python's pool is still the fixed
 6 x 3 m plus shelf (`POOL_REGIONS` in `rov_physics.py`), and with the Python server only `controls` and `camera` apply (use `--rings` / `--fish` there).
 
@@ -135,6 +135,7 @@ All channels are under the short prefix **`/sim`**. Thruster numbers follow the 
 | `/sim/t3` | `std_msgs/Float32` | -1.0 .. 1.0 | thruster 3: **front vertical**, near the nose, `+` pushes **up** |
 | `/sim/t4` | `std_msgs/Float32` | -1.0 .. 1.0 | thruster 4: **rear vertical**, near the tail, `+` pushes **up** |
 | `/sim/claw` | `std_msgs/Float32` | 0.0 .. 1.0 | claw servo: `0.0` closed, `1.0` fully open, in between = partly open |
+| `/sim/wrist` | `std_msgs/Float32` | -1.0 .. 1.0 | claw roll: `0.0` jaws open sideways, `±1.0` a quarter turn (the claw turns about its own axis); latched like the claw |
 | `/sim/tool` | `std_msgs/String` | `claw` / `nose` | which tool is on the front bottom bar (also the page's **Tool** button) |
 | `/sim/reset` | `std_msgs/Empty` | | put the ROV, the rings and the fish back at the start (also the **Reset** button) |
 
@@ -224,7 +225,7 @@ the water you look up at the rippling surface. `?view=follow`, `?cam=x,y,z`, `?t
 **Keyboard** (click the page once first). It's for playing by hand; it works alongside your ROS code, and per thruster **the last new value wins**
 (a key you aren't touching never overwrites what your code sent; releasing a key sets that thruster to 0). `-p keys:=false` turns it off.
 The **switch box** (see below) is driven by `1` `2` (red), the left and right arrow keys (green) and the up and down arrow keys. The extra keys
-W or Shift forward, S or Space reverse, A/D turn, R/F all vertical thrusters up/down, I/K tilt nose up/down, Z/C left/right side only (with 6 or 8 thrusters also Q/E slide left/right, and with 8 U/O roll)
+W or Shift forward, S or Space reverse, A/D turn, R/F all vertical thrusters up/down, Y/M tilt nose up/down, Z/C left/right side only (with 6 or 8 thrusters also Q/E slide left/right, and with 8 U/O roll)
 work too unless you press H (H-bridge only: just the switch box). `[` `]` close/open the claw gradually, T claw/nose, B buoyancy, Ctrl+L / Ctrl+W / Ctrl+D grow the pool longer / wider / deeper (browser; Ctrl+. also widens, for browsers that close the tab on Ctrl+W), V reset the view, X stop.
 (These keys mix `t1`..`t4` for you.
 Your ROS code only has the individual thrusters, by design.)

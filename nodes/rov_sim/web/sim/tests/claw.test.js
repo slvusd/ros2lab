@@ -1,5 +1,6 @@
 // The claw through the page's own path (World.command, as the H and [ ] keys send it): open, close around a ring, carry, let go.
 import test from "node:test";
+import "./legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { Rov } from "../physics.js";
 import { World, DT } from "../world.js";

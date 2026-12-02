@@ -1,5 +1,6 @@
 // The browser's loop: commands from the page, fixed steps, reset, buoyancy button. Run: node --test nodes/rov_sim/web/sim/tests/
 import test from "node:test";
+import "./legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { World, DT } from "../world.js";
 

@@ -19,7 +19,7 @@ test("the extra keyboard keys (non-H mode) mix the thrusters at 80%", () => {
   assert.deepEqual(cmd(["Space"]), T(-0.8, -0.8, 0, 0), "Space = reverse");
   assert.deepEqual(cmd(["Space", "KeyW"]), T(0, 0, 0, 0), "forward and reverse cancel");
   assert.deepEqual(cmd(["ShiftLeft", "KeyD"]), T(0.8, 0, 0, 0), "Shift + D: forward and turn right (the left thruster is clamped at full, the right one cancels)");
-  assert.deepEqual(cmd(["KeyI"]), T(0, 0, 0.8, -0.8), "I trims the nose up");
+  assert.deepEqual(cmd(["KeyY"]), T(0, 0, 0.8, -0.8), "Y trims the nose up");
   assert.deepEqual(cmd(["KeyZ"]), T(0.8, 0, 0, 0));
   assert.deepEqual(cmd(["KeyC"]), T(0, 0.8, 0, 0));
   assert.equal(cmd([], [0, 0, 0], 0.5).claw, 0.5);
@@ -44,7 +44,7 @@ test("the arrow keys no longer drive forward / turn", () => {
 
 test("H-bridge only mode: the extra keys do nothing, the switches still work", () => {
   const h = { hOnly: true };
-  for (const k of ["KeyW", "KeyS", "KeyA", "KeyD", "KeyR", "KeyF", "KeyZ", "KeyC", "KeyI", "KeyK", "Space", "ShiftLeft"]) assert.deepEqual(cmd([k], [0, 0, 0], 0, h), T(0, 0, 0, 0), k);
+  for (const k of ["KeyW", "KeyS", "KeyA", "KeyD", "KeyR", "KeyF", "KeyZ", "KeyC", "KeyY", "KeyM", "Space", "ShiftLeft"]) assert.deepEqual(cmd([k], [0, 0, 0], 0, h), T(0, 0, 0, 0), k);
   assert.deepEqual(cmd(["Digit2", "ArrowLeft", "ArrowUp", "KeyW"], [0, 0, 0], 0, h), T(1, -1, 1, 1));
   assert.equal(cmd([], [0, 0, 0], 0.5, h).claw, 0.5, "the claw is not an H-bridge: it still works");
 });
@@ -59,7 +59,7 @@ test("both keys of a pair cancel; the three switches are independent", () => {
 test("the mouse switch wins over keys, and a switch only overrides its own thrusters", () => {
   assert.deepEqual(cmd(["KeyW"], [-1, 0, 0]), T(-1, 0.8, 0, 0), "red switch reverse, W still drives the green thruster");
   assert.equal(cmd(["Digit2"], [-1, 0, 0]).t1, -1, "the mouse beats the key");
-  assert.deepEqual(cmd(["KeyI"], [0, 0, 1]), T(0, 0, 1, 1), "the up switch overrides the trim keys");
+  assert.deepEqual(cmd(["KeyY"], [0, 0, 1]), T(0, 0, 1, 1), "the up switch overrides the trim keys");
 });
 
 test("every switch key is a game key (so the page grabs it) and none clashes with another control", () => {
@@ -80,7 +80,7 @@ test("6 and 8 thrusters: W drives all four posts, A/D turn, Q/E slide, and the v
     assert.deepEqual([d.t1, d.t2, d.t3, d.t4], [0.8, -0.8, 0.8, -0.8]);          // turn right: the left pair forward, the right pair back
     const e = c(["KeyE"], n);
     assert.deepEqual([e.t1, e.t2, e.t3, e.t4], [0.8, -0.8, -0.8, 0.8]);          // slide right: the diagonals
-    const ni = c(["KeyI"], n);
+    const ni = c(["KeyY"], n);
     assert.equal(c(["KeyR"], n).t5, 0.8); assert.equal(c(["KeyR"], n).t6, 0.8); assert.ok(ni.t5 > 0 && ni.t6 < 0);       // nose up: the front pushes up, the rear down
   }
   // 8 corner thrusters (t1-t4 top, t5-t8 bottom; front left, front right, rear left, rear right): every movement is one sign pattern
@@ -89,7 +89,7 @@ test("6 and 8 thrusters: W drives all four posts, A/D turn, Q/E slide, and the v
   assert.deepEqual(pat(["KeyE"]), [1, -1, 1, -1, 1, -1, 1, -1], "slide right");
   assert.deepEqual(pat(["KeyD"]), [1, -1, -1, 1, 1, -1, -1, 1], "turn right");
   assert.deepEqual(pat(["KeyR"]), [1, 1, 1, 1, -1, -1, -1, -1], "up: the top ones up, the bottom ones down");
-  assert.deepEqual(pat(["KeyI"]), [1, 1, -1, -1, -1, -1, 1, 1], "nose up");
+  assert.deepEqual(pat(["KeyY"]), [1, 1, -1, -1, -1, -1, 1, 1], "nose up");
   assert.deepEqual(pat(["KeyO"]), [1, -1, 1, -1, -1, 1, -1, 1], "roll right side down");
   assert.deepEqual(pat(["KeyZ"]), [1, 0, -1, 0, 1, 0, -1, 0], "left side only");
   assert.equal("t7" in c([], 6), false);
@@ -103,7 +103,7 @@ test("6 and 8 thrusters: W drives all four posts, A/D turn, Q/E slide, and the v
 
 test("3 thrusters: one vertical thruster (t3) takes R/F, there is no t4 and no trim", async () => {
   const { computeCommand } = await import("../../controls.js");
-  const c = computeCommand(new Set(["KeyR", "KeyI"]), [0, 0, 0], 0, { thrusters: 3 });
+  const c = computeCommand(new Set(["KeyR", "KeyY"]), [0, 0, 0], 0, { thrusters: 3 });
   assert.equal(c.t3, 0.8); assert.equal("t4" in c, false);
   const sw = computeCommand(new Set(["ArrowUp"]), [0, 0, 0], 0, { thrusters: 3, hOnly: true });
   assert.equal(sw.t3, 1); assert.equal("t4" in sw, false);

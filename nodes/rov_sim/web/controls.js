@@ -7,7 +7,7 @@
 //   up/down      = every vertical thruster (t3 / t3 t4 / t5 t6 / t5-t8, by layout)   arrow keys Down and Up; upright
 // Only red shows its keys (1 and 2); the other two are meant to be obvious.
 // H TOGGLES "H-bridge only" mode: only the three switches work, like the real box. With it off, the extra keyboard keys
-// (W or Shift forward, S or Space reverse, A/D turn, R/F up/down, Z/C one side, I/K nose trim; Q/E slide left/right with 6 or 8 thrusters, U/O roll
+// (W or Shift forward, S or Space reverse, A/D turn, R/F up/down, Z/C one side, Y/M nose trim (I is the mission inventory); Q/E slide left/right with 6 or 8 thrusters, U/O roll
 // with 8) also work, at 80% power. How the keys become t1 ... t8 depends on the thruster layout (3, 4, 6 or 8): see computeCommand.
 // A pushed switch always overrides everything else for ITS thrusters. To change a key, edit SWITCHES (and the help in index.html).
 export const SWITCHES = [
@@ -17,8 +17,8 @@ export const SWITCHES = [
 ];
 
 export const SWITCH_KEYS = SWITCHES.flatMap((s) => [s.minus, s.plus]);
-export const EXTRA_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyF", "KeyZ", "KeyC", "KeyI", "KeyK", "KeyQ", "KeyE", "KeyU", "KeyO", "Space", "ShiftLeft", "ShiftRight"];
-export const GAME_KEYS = new Set([...EXTRA_KEYS, "BracketLeft", "BracketRight", ...SWITCH_KEYS]);
+export const EXTRA_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyF", "KeyZ", "KeyC", "KeyY", "KeyM", "KeyQ", "KeyE", "KeyU", "KeyO", "Space", "ShiftLeft", "ShiftRight"];
+export const GAME_KEYS = new Set([...EXTRA_KEYS, "BracketLeft", "BracketRight", "Comma", "Period", ...SWITCH_KEYS]);     // (, and . roll the claw)
 export const POWER = 0.8;                         // power of the extra keyboard keys (the switches always give full power, like an H-bridge)
 
 /** Each switch as -1 / 0 / +1. The mouse (`pointer`, one value per switch) wins over the keys; both keys of a pair cancel out. */
@@ -55,34 +55,42 @@ export function switchPositions(cmd, n = 4, dead = 0.05) {
   return out;
 }
 
-/** The command for the sim: {t1 ... t<n>, claw}. `hOnly`: ignore the extra keys, only the switches count. `thrusters` is the layout: 3, 4, 6 or 8.
+/** The command for the sim: {t1 ... t<n>, claw}. `hOnly`: ignore the extra keys, only the switches count. `thrusters` is the layout: 3, 4, 6 or 8. `analog` ({fwd, turn, up, strafe}, each -1..1: a game controller's sticks, see gamepad.js) is added to what the keys say.
  *  3 and 4: t1 / t2 are the left / right thrusters (the keys mix forward and turn), t3 (and t4) are the vertical ones (up, and nose trim with two).
  *  6 and 8: t1 front left, t2 front right, t3 rear left, t4 rear right (with 8: the top corners; t5-t8 the bottom ones), angled 45 degrees: forward is all of them, turning is the left side against the right,
  *  sliding sideways is the diagonals (t1 and t4 against t2 and t3). Then t5, t6 (6) or t5 ... t8 (8, the corners) are vertical: up, nose trim, and roll. */
-export function computeCommand(held, pointer, clawCmd = 0, { power = POWER, hOnly = false, thrusters = 4 } = {}) {
+export function computeCommand(held, pointer, clawCmd = 0, { power = POWER, hOnly = false, thrusters = 4, analog = null, wrist = 0 } = {}) {
   const k = (c) => (!hOnly && held.has(c) ? 1 : 0);
-  const fwd = k("KeyW") + k("ShiftLeft") + k("ShiftRight") - k("KeyS") - k("Space");     // Shift = forward, Space = reverse
-  const turn = k("KeyD") - k("KeyA");                                       // + = turn right
-  const up = k("KeyR") - k("KeyF");
-  const trim = k("KeyI") - k("KeyK");                                       // + = nose up: front pushes up, rear down
-  const strafe = k("KeyE") - k("KeyQ"), roll = k("KeyO") - k("KeyU");       // + = slide right / heel over with the right side down
-  const zl = k("KeyZ"), zr = k("KeyC");                                     // one side only
-  const c = (v) => Math.max(-1, Math.min(1, v)) * power;
+  // the movements, from the keys: + = forward / turn right / up / nose up / slide right / heel over with the right side down
+  const keys = {
+    fwd: k("KeyW") + k("ShiftLeft") + k("ShiftRight") - k("KeyS") - k("Space"),     // Shift = forward, Space = reverse
+    turn: k("KeyD") - k("KeyA"), up: k("KeyR") - k("KeyF"),
+    trim: k("KeyY") - k("KeyM"),                                                     // + = nose up: front pushes up, rear down
+    strafe: k("KeyE") - k("KeyQ"), roll: k("KeyO") - k("KeyU"),
+    zl: k("KeyZ"), zr: k("KeyC"),                                                    // one side only
+  };
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  /** How a set of movements becomes the thrusters (not yet limited to -1 .. 1). */
+  const mix = ({ fwd = 0, turn = 0, up = 0, trim = 0, strafe = 0, roll = 0, zl = 0, zr = 0 }) => {
+    const r = {};
+    if (thrusters === 8) {
+      CORNERS.forEach(([sx, sy, sz], i) => { r["t" + (i + 1)] = sx * (fwd + (sy > 0 ? zl : zr)) + strafe * sy + turn * sx * sy + up * sz + trim * sx * sz + roll * sy * sz; });
+    } else if (thrusters <= 4) {
+      r.t1 = fwd + turn + zl; r.t2 = fwd - turn + zr;
+      if (thrusters === 3) r.t3 = up;                                                // one vertical thruster: no way to trim the nose
+      else { r.t3 = up + trim; r.t4 = up - trim; }
+    } else {
+      r.t1 = fwd + turn + strafe + zl; r.t2 = fwd - turn - strafe + zr;
+      r.t3 = fwd + turn - strafe + zl; r.t4 = fwd - turn + strafe + zr;
+      r.t5 = up + trim; r.t6 = up - trim;
+    }
+    return r;
+  };
+  const fromKeys = mix(keys), fromPad = analog ? mix(analog) : null;           // the keys give `power` (80%); a game controller's sticks are proportional and reach full power
   const cmd = {};
-  if (thrusters === 8) {
-    CORNERS.forEach(([sx, sy, sz], i) => {
-      cmd["t" + (i + 1)] = c(sx * (fwd + (sy > 0 ? zl : zr)) + strafe * sy + turn * sx * sy + up * sz + trim * sx * sz + roll * sy * sz);
-    });
-  } else if (thrusters <= 4) {
-    cmd.t1 = c(fwd + turn + zl); cmd.t2 = c(fwd - turn + zr);
-    if (thrusters === 3) cmd.t3 = c(up);                                    // one vertical thruster: no way to trim the nose
-    else { cmd.t3 = c(up + trim); cmd.t4 = c(up - trim); }
-  } else {
-    cmd.t1 = c(fwd + turn + strafe + zl); cmd.t2 = c(fwd - turn - strafe + zr);
-    cmd.t3 = c(fwd + turn - strafe + zl); cmd.t4 = c(fwd - turn + strafe + zr);
-    cmd.t5 = c(up + trim); cmd.t6 = c(up - trim);
-  }
+  for (const t in fromKeys) cmd[t] = clamp(clamp(fromKeys[t]) * power + (fromPad ? clamp(fromPad[t]) : 0));
   cmd.claw = Math.round(clawCmd * 100) / 100;
+  if (wrist) cmd.wrist = Math.round(wrist * 100) / 100;                           // the claw's roll (only sent when it is not 0, so the older commands look the same)
   const targets = switchTargets(thrusters);
   switchValues(held, pointer).forEach((v, i) => {
     if (!v) return;
@@ -92,4 +100,23 @@ export function computeCommand(held, pointer, clawCmd = 0, { power = POWER, hOnl
     }
   });
   return cmd;
+}
+
+/** A two-finger swipe (a wheel event, `deltaX` pixels) as a strafe, -1 (left) .. 1 (right): the way the fingers moved. With "natural" scrolling (a Mac's default) the page's deltaX has the opposite sign to the
+ *  fingers, which the browser says with `webkitDirectionInvertedFromDevice`. A fast swipe is full power. */
+export const WHEEL_STRAFE_PX = 25;
+export function wheelStrafe(deltaX, inverted = false) {
+  const right = inverted ? 0 - deltaX : deltaX;
+  return Math.max(-1, Math.min(1, Math.round(right / WHEEL_STRAFE_PX * 100) / 100)) || 0;
+}
+
+/** The mouse as a joystick (Alt held): how far the pointer has moved since Alt went down, in pixels, as { fwd, turn, up, strafe } (each -1..1), or null in the dead zone. Up the screen = forward;
+ *  `MOUSE_STICK_PX` of travel is full power, a short move is slow. Going backward the steering is reversed, like a car (as with the game controller). */
+export const MOUSE_STICK_PX = 140, MOUSE_DEAD_PX = 6;
+export function mouseStickFrom(dx, dy) {
+  const f = (d) => (Math.abs(d) < MOUSE_DEAD_PX ? 0 : Math.max(-1, Math.min(1, Math.round((Math.sign(d) * (Math.abs(d) - MOUSE_DEAD_PX)) / (MOUSE_STICK_PX - MOUSE_DEAD_PX) * 100) / 100)));
+  const fwd = 0 - f(dy);
+  let turn = f(dx);
+  if (fwd < 0) turn = 0 - turn;
+  return fwd || turn ? { fwd, turn, up: 0, strafe: 0 } : null;
 }

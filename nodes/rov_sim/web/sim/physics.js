@@ -51,16 +51,21 @@ export const ROV_HALF = 0.25, ROV_BOTTOM = 0.28;
 export const START = { x: -1.5, y: 0.0, depth: 0.8, yaw: 0.0 };
 
 // The red (t1) and green (t2) thrusters give this fraction of max_thrust at a command of 1.0: the normal ("1x") speed. The `speed` setting
-// (0.25 .. 4, the page's ?speed=) multiplies it. It was 1.0 before; halved so the ROV is easier to drive. (Same constant as rov_physics.py.)
-export const SIDE_THRUST = 0.5;
+// (0.25 .. 4, the page's ?speed=) multiplies it. It was 1.0, then 0.5; now 0.135, which gives about 0.35 m/s forward at full power (0.84 m/s before): a scout-class ROV is slower
+// than the first version of this simulator was. (Same constants as rov_physics.py.) speed=3.7 gives the old pace back.
+export const SIDE_THRUST = 0.135;
+export const VERT_THRUST = 0.135;     // each vertical thruster: this fraction of max_thrust (it was 0.5), about 0.3 m/s straight up or down
 export const CORNER_SHARE = 0.75;     // a tilted corner thruster (8 layout) gives this fraction of what a horizontal one gives
 export const TURN_ARM = 0.22;
 const INERTIA = 1.2;
 const LIN_DRAG = 6.0, QUAD_DRAG = 10.0, YAW_LIN = 1.6, YAW_QUAD = 1.0, HEAVE_MASS_BOOST = 1.5;
 export const CLAW_TIME = 0.6;
+export const WRIST_TIME = 1.0, WRIST_MAX = Math.PI / 2;   // the claw's roll: a command of -1 .. 1 turns the claw about its own axis, up to a quarter turn each way, taking WRIST_TIME seconds per 1.0
 
 const SURF_DEPTH = ROV_HALF;
-export const BUOYANCY = 1.5;
+export const BUOYANCY = 0.5;           // N of spare buoyancy when fully submerged (it was 1.5, scaled down with the thrusters)
+/** The thruster strengths the Rov reads each step (so that a test of the mechanics, which does not care about the pace, can set the old, stronger ones: see sim/tests/legacy.js). */
+export const TUNING = { side: SIDE_THRUST, vert: VERT_THRUST };
 export const DEFAULT_BUOYANCY = 0.0;     // a new ROV is neutrally buoyant (it hovers); the page's Buoyancy button picks floats / neutral / sinks
 export const BUOYANCY_MODES = { positive: BUOYANCY, neutral: 0.0, negative: -BUOYANCY };
 const EMERGE_SOFT = 0.08, EMERGE_K1 = 25.0, EMERGE_K2 = 140.0, EMERGE_DAMP = 45.0, EMERGE_MAX = 0.45;
@@ -162,6 +167,7 @@ export class Rov {
     this.cmd = {};                           // thruster commands, each -1..1, by channel name (t1 ... t3, t4, t6 or t8: see THRUSTER_LAYOUTS)
     this.set_layout(thrusters);
     this.claw_target = 0.0;
+    this.wrist_target = 0.0;                 // claw roll command, -1 .. 1 (0 = jaws open sideways; +1 = rolled a quarter turn clockwise seen from behind)
     this.reset();
   }
 
@@ -171,6 +177,7 @@ export class Rov {
     this.x = S.x; this.y = S.y; this.depth = S.depth; this.yaw = S.yaw;
     this.u = this.v = this.w = this.r = 0.0;
     this.claw = 0.0;
+    this.wrist = 0.0;                        // the claw's roll now, -1 .. 1 (times WRIST_MAX is the angle in radians)
     for (const k in this.cmd) this.cmd[k] = 0.0;
     this.pitch = this.pitch_rate = 0.0;
     this.roll = this.roll_rate = 0.0;
@@ -197,7 +204,7 @@ export class Rov {
 
   step(dt) {
     const mt = this.max_thrust, m = this.mass;
-    const side = mt * SIDE_THRUST * this.speed_mult;          // what a command of 1.0 gives a horizontal thruster (N)
+    const side = mt * TUNING.side * this.speed_mult;          // what a command of 1.0 gives a horizontal thruster (N)
     const h0 = -this.depth + this.thruster_up * Math.cos(this.pitch);
     const sp_ = Math.sin(this.pitch), sr_ = Math.sin(this.roll);
     let fx = 0.0, fy = 0.0, yawT = 0.0;                        // the horizontal thrusters: force along and across the ROV, and the twist about the vertical
@@ -218,8 +225,8 @@ export class Rov {
         pitchT += th.z * tx - th.x * tz;                       // forward above the middle tips the nose down; up ahead lifts it
         rollT += th.y * tz - th.z * ty;                        // up on the left lifts the left side; left at the top leans the top left
       } else {
-        // each vertical thruster is half of max_thrust; a propeller only pushes water while it is under the surface (heights allow for pitch and roll)
-        let f = this.cmd[th.name] * mt / 2;
+        // each vertical thruster is max_thrust * VERT_THRUST; a propeller only pushes water while it is under the surface (heights allow for pitch and roll)
+        let f = this.cmd[th.name] * mt * TUNING.vert;
         f *= clamp(0.5 - (h0 - th.x * sp_ + th.y * sr_) / 0.08, 0.0, 1.0);
         fv += f;
         pitchT -= f * th.x;                                    // a push up ahead of the middle lifts the nose (nose DOWN is positive)
@@ -274,6 +281,8 @@ export class Rov {
     const k = dt / CLAW_TIME;
     this.claw += clamp(this.claw_target - this.claw, -k, k);
     this.claw = Math.max(this.claw, this.claw_floor);
+    const kw = dt / WRIST_TIME;
+    this.wrist += clamp(this.wrist_target - this.wrist, -kw, kw);
     this.pitch_torque = 0.0;
     this.claw_floor = 0.0;
     for (const p of this.props) p.step(this, dt);
@@ -386,7 +395,7 @@ export class Rov {
 
   state(keys = false) {
     return { x: this.x, y: this.y, depth: this.depth, yaw: this.yaw,
-      ...this.cmd, thrusters: this.thrusters, layout: this.layout, claw: this.claw,
+      ...this.cmd, thrusters: this.thrusters, layout: this.layout, claw: this.claw, wrist: this.wrist,
       speed: Math.sqrt(this.u ** 2 + this.v ** 2 + this.w ** 2),
       splash_n: this.splash_n, splash_v: this.splash_v, floor_n: this.floor_n, floor_v: this.floor_v,
       props: this.props.map((p) => p.state()), tool: this.tool, pitch: this.pitch, roll: this.roll, imu: this.imu(), buoyancy: this.buoyancy,

@@ -15,6 +15,7 @@
 #                                      t1 left (horizontal), t2 right (horizontal),
 #                                      t3 front (vertical, + = up), t4 rear (vertical, + = up)
 #               /sim/claw            std_msgs/Float32   claw servo: 0.0 closed .. 1.0 fully open
+#               /sim/wrist           std_msgs/Float32   claw roll: -1.0 .. 1.0 (0 = jaws open sideways; 1.0 = a quarter turn)
 #               /sim/tool            std_msgs/String    "claw" or "nose" (also the page's Tool button)
 #               /sim/reset           std_msgs/Empty     back to the start position
 #   publishes   /sim/imu             sensor_msgs/Imu    50 Hz: orientation, angular velocity, acceleration
@@ -109,6 +110,8 @@ class RovSim(Node):
                 Float32, f"{P}/{name}", lambda msg, n=name: self.rov.set_cmd(n, msg.data), 10)
         self.create_subscription(
             Float32, f"{P}/claw", lambda m: setattr(self.rov, "claw_target", clamp(float(m.data), 0.0, 1.0)), 10)
+        self.create_subscription(
+            Float32, f"{P}/wrist", lambda m: setattr(self.rov, "wrist_target", clamp(float(m.data), -1.0, 1.0)), 10)
         self.create_subscription(
             String, f"{P}/tool", lambda m: setattr(self.rov, "tool", m.data if m.data in ("claw", "nose") else self.rov.tool), 10)
         self.create_subscription(Empty, f"{P}/reset", lambda m: self.rov.reset(), 10)

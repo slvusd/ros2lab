@@ -31,6 +31,13 @@ export class Fish {
   static ROV_SPEED = 1.3; static ROV_VSPEED = 0.8;
   static TURN_CRUISE = 1.6; static TURN_FLEE = 7.0;
   static PITCH_CRUISE = 0.5; static PITCH_FLEE = 1.1;
+  // --- the leap (browser only; the Python fish has none): a joke for when something is scored. Turn up toward the surface while speeding up, break the surface, fly a ballistic arc
+  //     with the nose following the path (every 4th leap with one somersault too), dive back in nose first and slow down; then the usual swimming (and keeping clear of the ROV) carries on from there. ---
+  static LEAP_ANGLE = 1.05;                         // rad (60 degrees): the climb to the surface
+  static LEAP_SPEED = 3.9;                          // m/s at the surface: it flies about 0.6 m up
+  static LEAP_ACCEL = 9.0; static LEAP_PITCH_RATE = 4.5; static LEAP_TURN = 6.0;
+  static LEAP_DRAG = 4.5; static GRAVITY = 9.8;
+  static FLIP_EVERY = 4;                            // most leaps are plain (out and back in); every 4th one turns a somersault in the air
   static MARGIN = 0.3; static WANDER_MARGIN = 0.8; static RING_MARGIN = 0.15; static SURFACE_MARGIN = 0.18;
 
   constructor(seed = 1, color = 0xff7a2a) {
@@ -70,6 +77,8 @@ export class Fish {
     this.dm = F.MARGIN;
     this.gap = 99.0;
     this.darts = 0;
+    this.leaps = 0;                  // leaps so far (every FLIP_EVERY-th one is a somersault)
+    this.leap_flip = false;
   }
 
   // ------------------------------------------------------------------ helpers
@@ -284,10 +293,85 @@ export class Fish {
     else if (!this.trusting) this.curious_in = null;
   }
 
+  /** Start a leap now (any mode), if it is not already leaping. Returns true if it started. */
+  leap(rov) {
+    const F = Fish;
+    if (this.mode === "leap") return false;
+    this.leaps += 1; this.leap_flip = this.leaps % F.FLIP_EVERY === 0;
+    this.mode = "leap"; this.target = null; this.route = []; this.peek_via = null;
+    this.leap_phase = "climb"; this.leap_yaw = this._leapYaw(rov);
+    this.leap_pitch = Math.max(0.0, -this.pitch);                    // (nose up, positive: the opposite of this.pitch)
+    this.leap_vh = this.leap_vz = this.leap_t = this.leap_T = 0.0;
+    this.speed = Math.max(this.speed, 0.3);
+    return true;
+  }
+
+  /** The way to leap: the current heading if the arc stays in the pool and clear of the ROV, else the nearest heading that does. */
+  _leapYaw(rov) {
+    const F = Fish, th = F.LEAP_ANGLE;
+    const vz0 = F.LEAP_SPEED * Math.sin(th), reach = this.depth / Math.tan(th) + 0.35 + F.LEAP_SPEED * Math.cos(th) * 2.0 * vz0 / F.GRAVITY;
+    for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const yaw = wrapPi(this.yaw + k * Math.PI / 4);
+      let ok = true;
+      for (const f of [0.35, 0.7, 1.0]) {
+        const x = this.x + Math.cos(yaw) * reach * f, y = this.y + Math.sin(yaw) * reach * f;
+        const [qx, qy] = nearestIn(POOL_WATER, x, y, F.MARGIN);
+        if (Math.abs(qx - x) + Math.abs(qy - y) > 1e-6 || Math.hypot(x - rov.x, y - rov.y) < 1.0) { ok = false; break; }
+      }
+      if (ok) return yaw;
+    }
+    return this.yaw;
+  }
+
+  _stepLeap(rov, dt) {
+    const F = Fish;
+    const [gap, near] = distanceToRov(rov, [this.x, this.y, -this.depth]);
+    if (this.leap_phase !== "air" && gap < F.SAFE_HARD + 0.15) {      // the ROV is in the way underwater: forget the leap and get clear of it
+      this.mode = "flee"; this.speed = Math.min(this.speed, F.BURST); this.pitch = clamp(this.pitch, -F.PITCH_FLEE, F.PITCH_FLEE); this._enterFlee(rov, near);
+      return;
+    }
+    let z = -this.depth;                                              // up is positive here
+    const dirX = Math.cos(this.yaw), dirY = Math.sin(this.yaw);
+    if (this.leap_phase === "climb") {
+      this.yaw = wrapPi(this.yaw + clamp(wrapPi(this.leap_yaw - this.yaw), -F.LEAP_TURN * dt, F.LEAP_TURN * dt));
+      this.leap_pitch = Math.min(F.LEAP_ANGLE, this.leap_pitch + F.LEAP_PITCH_RATE * dt);
+      this.speed = Math.min(F.LEAP_SPEED, this.speed + F.LEAP_ACCEL * dt);
+      const hv = this.speed * Math.cos(this.leap_pitch), vz = this.speed * Math.sin(this.leap_pitch);
+      this.x += hv * dirX * dt; this.y += hv * dirY * dt; z += vz * dt;
+      this.pitch = -this.leap_pitch;
+      if (z >= 0.0) {                                                 // out of the water
+        z = 0.0; this.leap_phase = "air"; this.leap_vh = hv; this.leap_vz = Math.max(vz, 3.0);   // (a fish just under the surface gives a flick of the tail)
+        this.leap_T = 2.0 * this.leap_vz / F.GRAVITY; this.leap_t = 0.0;
+      }
+    } else if (this.leap_phase === "air") {
+      this.x += this.leap_vh * dirX * dt; this.y += this.leap_vh * dirY * dt; z += this.leap_vz * dt; this.leap_vz -= F.GRAVITY * dt;
+      this.leap_t += dt;
+      this.leap_pitch = Math.atan2(this.leap_vz, this.leap_vh) - (this.leap_flip ? 2.0 * Math.PI * Math.min(1.0, this.leap_t / this.leap_T) : 0.0);   // nose along the path (every 4th leap: and one somersault)
+      this.pitch = -this.leap_pitch;
+      this.speed = Math.hypot(this.leap_vh, this.leap_vz);
+      if (z <= 0.0 && this.leap_vz < 0.0) {                           // back in: nose first
+        z = 0.0; this.leap_phase = "dive"; this.leap_pitch = Math.atan2(this.leap_vz, this.leap_vh); this.pitch = -this.leap_pitch;
+      }
+    } else {                                                          // dive: the water slows it, it levels out
+      const k = Math.exp(-F.LEAP_DRAG * dt);
+      this.leap_vh *= k; this.leap_vz *= k;
+      this.leap_pitch += (0.0 - this.leap_pitch) * (1.0 - Math.exp(-4.0 * dt));
+      this.x += this.leap_vh * dirX * dt; this.y += this.leap_vh * dirY * dt; z += this.leap_vz * dt;
+      this.pitch = -this.leap_pitch;
+      this.speed = Math.hypot(this.leap_vh, this.leap_vz);
+      if (this.speed < 0.9) { this.mode = "wander"; this.target = null; this.pitch = clamp(this.pitch, -F.PITCH_FLEE, F.PITCH_FLEE); }   // swimming on its own again
+    }
+    const [x, y] = nearestIn(POOL_WATER, this.x, this.y, F.MARGIN);   // (a wall stops it: it slides along)
+    this.x = x; this.y = y;
+    this.depth = -z;
+    if (this.leap_phase !== "air") this.depth = clamp(this.depth, 0.0, Math.max(0.0, this._floorHere(x, y, POOL_WATER) - F.MARGIN));
+  }
+
   step(rov, dt) {
     const F = Fish;
     this.clock += dt;
     this._updateTrust(rov, dt);
+    if (this.mode === "leap") { this._stepLeap(rov, dt); this.gap = distanceToRov(rov, [this.x, this.y, -this.depth])[0]; if (this.mode === "leap") return; }
     const [gap, near] = distanceToRov(rov, [this.x, this.y, -this.depth]);
     this.retarget -= dt;
     let [fleeAt, calmAt] = this.trusting ? [F.FLEE_AT_TRUST, F.CALM_AT_TRUST] : [F.FLEE_AT, F.CALM_AT];
@@ -404,7 +488,7 @@ export class Fish {
 
   state() {
     return { type: "fish", x: this.x, y: this.y, depth: this.depth, yaw: this.yaw, pitch: this.pitch, speed: this.speed,
-      flee: this.mode === "flee", mode: this.mode, color: this.color };
+      flee: this.mode === "flee", mode: this.mode, leaping: this.mode === "leap", color: this.color };
   }
 }
 

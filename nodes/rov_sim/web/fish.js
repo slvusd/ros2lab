@@ -12,6 +12,27 @@ export class Fish {
     this.scene = scene;
     this.T = THREE;
     this.items = [];
+    this.splashes = [];
+  }
+
+  _splash(x, z) {                                                         // a ring spreading over the water and a few drops, where a leaping fish breaks the surface
+    const T = this.T, mat = () => new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: T.DoubleSide });
+    const ring = new T.Mesh(new T.RingGeometry(0.85, 1, 28).rotateX(-Math.PI / 2), mat()); ring.position.set(x, 0.04, z); ring.scale.setScalar(0.05); ring.renderOrder = 5; this.scene.add(ring);
+    const drops = [];
+    for (let i = 0; i < 9; i++) {
+      const d = new T.Mesh(new T.SphereGeometry(0.014, 6, 5), mat()); d.position.set(x, 0.05, z); d.renderOrder = 5;
+      const a = Math.random() * Math.PI * 2, sp = 0.25 + Math.random() * 0.35;
+      d.userData.v = [Math.cos(a) * sp, 2.0 + Math.random() * 1.6, Math.sin(a) * sp]; drops.push(d); this.scene.add(d);
+    }
+    this.splashes.push({ ring, drops, age: 0 });
+  }
+  _stepSplashes(dt) {
+    for (let i = this.splashes.length - 1; i >= 0; i--) {
+      const s = this.splashes[i]; s.age += dt;
+      s.ring.scale.setScalar(0.05 + s.age * 0.9); s.ring.material.opacity = Math.max(0, 0.85 - s.age * 1.1);
+      for (const d of s.drops) { const v = d.userData.v; v[1] -= 9.8 * dt; d.position.x += v[0] * dt; d.position.y = Math.max(0.04, d.position.y + v[1] * dt); d.position.z += v[2] * dt; d.material.opacity = Math.max(0, 0.9 - s.age * 1.2); }
+      if (s.age > 0.8) { this.scene.remove(s.ring); s.ring.geometry.dispose(); s.ring.material.dispose(); for (const d of s.drops) { this.scene.remove(d); d.geometry.dispose(); d.material.dispose(); } this.splashes.splice(i, 1); }
+    }
   }
 
   build(p) {
@@ -67,9 +88,12 @@ export class Fish {
 
   update(list, dt, t) {                    // list = state.props from the sim
     const a = 1 - Math.exp(-dt * 18);
+    this._stepSplashes(dt);
     (list || []).forEach((p, i) => {
       if (p.type !== "fish") return;
       const it = this.items[i] || (this.items[i] = this.build(p));
+      const above = p.depth <= 0.0;                                       // a leap (the sim's fish brain): above the water now?
+      if (above !== !!it.above) { it.above = above; if (p.leaping || !above) this._splash(p.x, -p.y); }
       const g = it.group;
       g.position.lerp(new this.T.Vector3(p.x, -p.depth, -p.y), a);
       let d = p.yaw - it.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));

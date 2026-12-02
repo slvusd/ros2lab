@@ -16,6 +16,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import rov_shape
 from rov_physics import POOL_REGIONS, ROV_BOTTOM, Rov, floor_at, nearest_in
+import rov_physics as _P
+
+_NEW = (_P.SIDE_THRUST, _P.VERT_THRUST, _P.BUOYANCY)     # what the page has now (see test_realistic_speeds)
+# The other tests check mechanics (rings, grips, the stairs, the fish), not how fast the ROV goes, and their numbers were made when the thrusters were 3.7 times stronger
+# (SIDE_THRUST and VERT_THRUST 0.5, BUOYANCY 1.5). They run at that strength.
+_P.SIDE_THRUST, _P.VERT_THRUST, _P.BUOYANCY = 0.5, 0.5, 1.5
+_P.BUOYANCY_MODES.update({"positive": 1.5, "negative": -1.5})
 
 DT = 1 / 60
 
@@ -580,6 +587,69 @@ def test_speed_with_everything_on():
         r.set_cmd("t1", 0.4); r.set_cmd("t2", 0.4); r.step(DT)
     ms = (time.time() - t) / 600 * 1000
     assert ms < 5.0, f"{ms:.1f} ms per step is too slow for 60 Hz"
+
+
+# ------------------------------------------------------------------ the claw's roll (the wrist)
+def test_wrist_servo_and_jaw_shape():
+    from rov_shape import capsules
+    r = with_props("claw", rings=0)
+    assert r.wrist == 0.0
+    r.wrist_target = 1.0
+    run(r, 0.5)
+    assert abs(r.wrist - 0.5) < 0.02, r.wrist            # WRIST_TIME = 1 s per 1.0
+    run(r, 1.0)
+    assert r.wrist == 1.0 and r.state()["wrist"] == 1.0
+    r.claw = 1.0
+    jaws = [c for c in capsules(r) if c[3] == "claw"][2:]
+    ys = [p[1] for c in jaws for p in (c[0], c[1])]
+    zs = [p[2] for c in jaws for p in (c[0], c[1])]
+    assert max(ys) - min(ys) < 0.01 and max(zs) - min(zs) > 0.1, "rolled a quarter turn: the open jaws lie one above the other"
+    r.reset()
+    assert r.wrist == 0.0
+
+
+# ------------------------------------------------------------------ how fast it is
+def test_realistic_speeds():
+    """At full power a scout-class ROV does roughly 0.3 - 0.4 m/s forward, about 0.3 m/s straight up, and turns at tens of degrees a second (it did 0.84 m/s before)."""
+    old = (_P.SIDE_THRUST, _P.VERT_THRUST, _P.BUOYANCY)
+    _P.SIDE_THRUST, _P.VERT_THRUST, _P.BUOYANCY = _NEW
+    try:
+        r = Rov(tool="claw", buoyancy=0.0)
+        r.x, r.y, r.depth = -2.0, 0.0, 1.0
+        top = 0.0
+        for k in ("t1", "t2"):
+            r.set_cmd(k, 1.0)
+        for _ in range(int(6 / DT)):
+            r.step(DT)
+            top = max(top, r.u)
+        assert 0.28 < top < 0.45, f"full ahead: {top:.2f} m/s"
+        r = Rov(tool="claw", buoyancy=0.0)
+        r.x, r.y, r.depth = -2.0, 0.0, 3.0
+        for k in ("t3", "t4"):
+            r.set_cmd(k, 1.0)
+        top = 0.0
+        for _ in range(int(4 / DT)):
+            r.step(DT)
+            top = max(top, -r.w)
+        assert 0.2 < top < 0.4, f"full up: {top:.2f} m/s"
+        r = Rov(tool="claw", buoyancy=0.0)
+        r.x, r.y, r.depth = -2.0, 0.0, 1.0
+        r.set_cmd("t1", 1.0)
+        r.set_cmd("t2", -1.0)
+        top = 0.0
+        for _ in range(int(4 / DT)):
+            r.step(DT)
+            top = max(top, abs(r.r))
+        assert 0.3 < top < 1.2, f"full turn: {math.degrees(top):.0f} deg/s"
+        r = Rov(tool="claw", buoyancy=_P.BUOYANCY)                       # floating: it rises gently, slower than the thrusters push
+        r.x, r.y, r.depth = -2.0, 0.0, 2.0
+        top = 0.0
+        for _ in range(int(5 / DT)):
+            r.step(DT)
+            top = max(top, -r.w)
+        assert top < 0.3, f"floating up at {top:.2f} m/s"
+    finally:
+        _P.SIDE_THRUST, _P.VERT_THRUST, _P.BUOYANCY = old
 
 
 def main():

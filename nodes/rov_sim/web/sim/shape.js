@@ -7,6 +7,7 @@ export const NOSE_R = 0.016;
 export const JAW_X0 = 0.42, JAW_Y0 = 0.03, JAW_HALF = 0.0125;
 export const JAW_LEN = 0.14, TIP_LEN = 0.055, TIP_BEND = 0.55;
 export const JAW_SWING = 0.7, JAW_Z = -0.25;
+export const WRIST_MAX = Math.PI / 2;               // the claw's roll at a wrist of 1.0 (same as physics.js); the jaws and palm turn about the claw's own axis (along x at height JAW_Z)
 export const CAM_POS = [0.23, 0.0, 0.20];          // the ROV camera: top front, looking forward and down
 export const CAM_TILT = 0.5;
 
@@ -56,7 +57,7 @@ export function localToWorld(rov, fx, ly, uz) {
 
 /** The ROV's solid parts in WORLD coordinates as [a, b, radius, tag] (tag: "frame" | "thruster" | "nose" | "claw"). Cached per pose. */
 export function capsules(rov) {
-  const key = [rov.x, rov.y, rov.depth, rov.yaw, rov.pitch, rov.claw, rov.tool, rov.thrusters];
+  const key = [rov.x, rov.y, rov.depth, rov.yaw, rov.pitch, rov.claw, rov.wrist || 0, rov.tool, rov.thrusters];
   const cached = rov._shape_cache;
   if (cached && cached[0].every((v, i) => v === key[i])) return cached[1];
   const cy = Math.cos(rov.yaw), sy = Math.sin(rov.yaw), cp = Math.cos(rov.pitch), sp = Math.sin(rov.pitch);
@@ -106,13 +107,14 @@ export function capsules(rov) {
   } else {
     add([0.25, 0, JAW_Z], [0.37, 0, JAW_Z], 0.013, "claw");                               // arm
     add([0.37, 0, JAW_Z], [0.42, 0, JAW_Z], 0.03, "claw");                                // palm
-    const th = JAW_SWING * rov.claw;
+    const th = JAW_SWING * rov.claw, psi = (rov.wrist || 0) * WRIST_MAX, cw = Math.cos(psi), sw = Math.sin(psi);
+    const roll = ([fx, ly, uz]) => [fx, ly * cw, JAW_Z + ly * sw];                           // the jaws lie in a plane through the claw's axis (uz = JAW_Z); the wrist turns that plane
     for (const sgn of [1, -1]) {                                                          // +1 = left jaw, -1 = right jaw
       const hinge = [JAW_X0, sgn * JAW_Y0, JAW_Z];
       const end1 = [hinge[0] + JAW_LEN * Math.cos(th), hinge[1] + sgn * JAW_LEN * Math.sin(th), JAW_Z];
       const end2 = [end1[0] + TIP_LEN * Math.cos(th - TIP_BEND), end1[1] + sgn * TIP_LEN * Math.sin(th - TIP_BEND), JAW_Z];
-      add(hinge, end1, JAW_HALF, "claw");
-      add(end1, end2, JAW_HALF, "claw");
+      add(roll(hinge), roll(end1), JAW_HALF, "claw");
+      add(roll(end1), roll(end2), JAW_HALF, "claw");
     }
   }
   rov._shape_cache = [key, out];

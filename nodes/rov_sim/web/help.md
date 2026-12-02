@@ -30,8 +30,10 @@ Press `H` (or click the badge) and it becomes **H-bridge only**: just the three 
 | `W` or Shift / `S` or Space | both side thrusters forward / reverse |
 | `A` / `D` | turn left / right |
 | `R` / `F` | both vertical thrusters up / down (the arrow keys up and down do too) |
-| `I` / `K` | tilt the nose up / down (front thruster up and rear down, or the reverse) |
+| `Y` / `M` | tilt the nose up / down (front thruster up and rear down, or the reverse) |
 | `Z` / `C` | the left / right thruster only |
+
+**Variable speed with the mouse:** hold **Alt** (**Option** on a Mac) and move the mouse or trackpad: up / down is forward / reverse and left / right is turn, in proportion to how far you move (a short move is slow, about 140 pixels is full power; backing up steers like a car). With **Alt and a two-finger swipe left / right** on a trackpad the ROV **slides sideways** (strafes) instead of turning, faster the faster you swipe (6 or 8 thrusters only; with Alt down the wheel never zooms the view). Let go of Alt to stop. It adds to the keys and the game controller; the arrow keys work as always.
 
 Other keys: `J` changes how the running water from the wall outlets is drawn (bubbles, tracer streaks, ripple rings, or a mix), `N` drops a new pool ring into the water where the mouse is (move the mouse over the pool first and a message says "Ring dropped"; if there is no message at all, reload the page with Ctrl+Shift+R. It sinks, there can be 10 rings at most, and **Reset** removes the dropped ones), `[` and `]` close and open the claw gradually, `T` switches between the nose and the claw, `B` changes the buoyancy (it is also in **Config**), **Ctrl+`L`**, **Ctrl+`W`** and **Ctrl+`D`** make the pool one step **longer**, **wider** or **deeper** without moving the ROV (the pool can only grow: use **Config** to go back to a small one). Some browsers keep **Ctrl+`W`** for themselves and close the tab instead: **Ctrl+`.`** also makes the pool wider and is safe everywhere,
 `V` (or a double-click) resets the camera view, `X` lets go of every key.
@@ -80,10 +82,47 @@ and then **hangs from the nose** (so a connector hangs with its tip pointing dow
 open it around the loop or pipe and close it.
 
 **The deck is the stairs.** Carry things to the stairs (the ROV has to be near the top step, close to the surface) and press **`G`**: the crew takes what the ROV carries and sets it on the deck table beside the stairs, which scores it.
-**`Tab`** opens the **inventory**: everything on the deck, including the things that start there (the two survey markers, the new sensor and the eDNA connector). Choose with the arrow keys and **Enter** (or the mouse) and
+**`I`** (or **`Tab`**) opens the **inventory**: everything on the deck, including the things that start there (the two survey markers, the new sensor and the eDNA connector). Choose with the arrow keys and **Enter** (or the mouse) and
 the crew hangs it on the ROV's nose (or puts it in the open claw). Only at the stairs; **Esc** closes it.
 
 To make it a little easier to see and steer in a simulation, the props are about **1.5 times more forgiving** than the real ones (the catch zones, the targets and the waypoint are a bit bigger). **`P`** (or the **Labels** button) puts a **plaque on the pool floor beside each prop** (two floor tiles each, fixed in place, readable from the deck looking out over the pool): the task number, what to do, and the real-world thing it stands for. They start off unless the address has **`labels=on`**. Simplifications: the ROV passes through the frames and the platform (only the pot's handle can be pushed), the wires are drawn lines (the 2 m and 4 m wires are not enforced), and what has stuck (markers, connectors) stays stuck.
+
+## The 2027 SCOUT mission (beta) {#mission2027}
+
+Add **`?mission=scout2027beta`** (or pick **Scout 2027 (beta)** in Config). The tasks, the points and the 10 minute run are from the 2027 SCOUT manual. It is a **beta** because the props manual and the pool layout were not out yet: **where things are, and the exact shapes and sizes of the props, are guesses** and will change. The pool, the clock, the score board, the crew's keys (**G**, **Tab**) and the carrying rules are the same as in the 2026 mission above. The pool is laid out as a course (Task 1 on one side, Task 2 on the other) with the props built from the manual's descriptions, and **`P`** (or the **Labels** button) puts a **plaque on the floor beside each task**. Only the physical tasks are in the simulator (90 of the 150 points): the hurricane latitude and longitude question (10) and MATE Floats (50) are not.
+
+| Task | What to do | Points |
+|---|---|---|
+| 1.1 Seagrass | bring the 2 seagrasses from the green square to the deck | 5 each |
+| 1.1 Seedlings | get the 4 seedlings from the crew; stand 2 in each of the two black squares (both must stay) | 5 per square |
+| 1.1 Crab traps | bring the old trap out of the yellow square to the deck; take the new trap from the crew and set it upright in the yellow square | 5 each |
+| 1.2 Primary node | take the node from the crew and set it in the orange square | 10 |
+| 1.2 Pressure and tilt sensor | take it from the crew and stand it in the red square (4 legs inside); then put its connector (2 m of rope) into the port on the node | 5 + 5 |
+| 2.1 Solar panel | bring the damaged panel out of the framework to the deck; then take the new panel from the crew and set it between the two pipes | 10 each |
+| 2.3 Cargo payload | take it from the crew and lower it into the docking bay | 10 |
+| 2.4 SGANT | take it from the crew and lower its stem through the slot of its port | 10 |
+
+## The 2027 RANGER mission (beta) {#ranger2027}
+
+Add **`?mission=ranger2027beta`** (or pick **Ranger 2027 (beta)** in Config). It is built from the 2027 RANGER manual and works like the SCOUT beta above (same keys, crew and carrying rules). The pool is **12 m long and 4 m deep** (the RANGER class works in a 12 ft pool; 4 m is the nearest depth here, and 12 m is long enough for the 8 m transect) and the clock is **15 minutes**. RANGER vehicles must have a camera and are not limited to the H-bridge box, so this mission starts with the **camera on**, **6 thrusters** and the **claw** (T switches to the nose; `tool=nose` in the address starts with it), and it has **no H-bridge switch box and no H key**: every key works (the arrow keys still drive the red, green and up/down thrusters at full power). The address can still say `camera=off` or `thrusters=4`. It is a **beta**: the props manual and the pool layout were not out yet, so **where things are and the exact shapes and sizes are guesses**. The pool is laid out like a course: Task 1 on one side, Task 2 on the other, a clear lane down the middle, every prop built from the manual's description (milk-crate node, mesh crab trap with a U-bolt, corrugated-plastic panels, a 5-gallon-bucket cargo payload with its April tag ...). Press **`P`** (or the **Labels** button, or `labels=on` in the address) to see a **plaque on the floor beside each task**: what it is, what to do, the points and the real-world story. Only the physical tasks are scored (175 points). **Reading** the seagrass image change (this year's sheet is on the floor, last year's picture and the hurricane map are on the deck table), the turbidity of the sample and the hurricane's latitude and longitude is done on the camera, as at the real event: the simulator does not check your answers. The mid-water species, the autonomous cargo run, Technical Difficulties and MATE Floats are not in the simulator.
+
+**The claw's wrist.** Two tasks need the claw to *turn* something: **`,`** and **`.`** roll the claw (hold them; **`/`** centres it). Open the claw, put the breaker's handle or a tee between the jaws, close it, roll the wrist, open it to let go. To turn something more than the wrist's half turn, let go, roll back and grip again, like a ratchet.
+
+| Task | What to do | Points |
+|---|---|---|
+| 1.1 Seagrass | bring the seagrass from the green square to the deck | 5 |
+| 1.1 Transect | fly low along the 8 m rope and get close to its ten numbers: 4 or more, then all 10 | 5 + 5 |
+| 1.1 Seedlings | get the 4 seedlings from the crew; stand 2 in each of the two black squares | 5 per square |
+| 1.1 Turbidity | take the cover off the sample's pipe | 5 |
+| 1.1 Crab traps | old trap out of the yellow square to the deck; the crew's new trap upright in the square | 5 each |
+| 1.3 Primary node | the node from the crew into the orange square | 10 |
+| 1.3 Generator | take the cover off the generator's port; then put the node's power connector (from the crew) into the port | 5 each |
+| 1.3 Pressure and tilt sensor | carry it from its platform to the red square (5); put its connector (2 m rope, from the crew) into the node's port (5); then **level it** (15): it starts tilted, so grip each of the three leg tees with the claw and roll the wrist to screw that leg up or down until the bubble in the level on top is inside its circle (2°). It has to be done on the bottom. A full roll of the wrist moves a leg 1 cm (the real thread moves about 1.6 mm a turn: this is faster) | 5 + 5 + 15 |
+| 2.1 Solar panel pit stop, in order | **breaker off** (grip its handle with the claw and roll the wrist a quarter turn); **pull the plug** out of the socket; damaged panel to the deck; new panel (from the crew) into the framework; plug back in; **breaker on** again (roll it back) | 5, 5, 5, 15, 5, 5 |
+| 2.2 Orbital fumble | sit on the bottom in the blue square (5): a second later the crew **throws the tool in**. Catch it (5), **10 more if it has not touched the bottom yet**; take it to the deck | 5 + 5 + 10 + 5 |
+| 2.4 Cargo payload | the cargo from the crew into the docking bay | 10 |
+| 2.5 SGANT | the SGANT into its port; its power and communications link (1 m cable) into the small port beside it | 10 + 5 |
+
 
 ## Micro:bit and Pico {#microcontrollers}
 
@@ -124,6 +163,7 @@ Channel names are lower case letters, digits and `_`. The value is everything af
 | `p:t4,0.5` | thruster 4, the rear up/down thruster (+ is up) |
 | `p:t5,0.5` … `p:t8,0.5` | thrusters 5 to 8, only with `thrusters=6` (`t5`, `t6`: up/down, + is up) or `8` (the bottom corners); with 6 or 8 thrusters `t1` to `t4` are the front left, front right, rear left and rear right ones. A thruster the ROV does not have is ignored |
 | `p:claw,1` | the claw servo: 0 closed to 1 fully open |
+| `p:wrist,0.5` | the claw's roll, -1 to 1 (0 = the jaws open sideways; 1 or -1 = a quarter turn each way). The jaws then open up and down, which is how a claw turns a handle or a tee. On the page: **`,`** and **`.`** roll it (hold), **`/`** centres it; a game controller's d-pad left / right too |
 | `p:tool,nose` | choose `nose` or `claw` |
 | `p:reset,1` | back to the start position |
 
@@ -229,11 +269,13 @@ for anyone you send it to. Every setting is also a plain option you can add to t
 | `mission=rings2026` | **the default**: the little **Pool Rings 2026** game: pick up pool rings and take them to the stairs; **G** lets go of a ring there for 5 points and a new ring drops somewhere in the pool. A 5 minute clock starts at your first move (browser version only) |
 | `mission=none` | no mission at all: free driving (the pool, the rings, the keys), with no score board or clock |
 | `mission=scout2026` | a **mission** instead of free driving: the 2026 SCOUT competition props are in the pool, with a score board and a 10 minute clock (browser version only; it also starts the pool at 6 × 6 m, 2 m deep, with no rings (the fish and the crab stay) unless the address says otherwise) |
+| `mission=scout2027beta` | **BETA** of the 2027 SCOUT mission (see *The 2027 SCOUT mission (beta)* above): same pool, clock and keys as `scout2026`, with the tasks and points of the 2027 SCOUT manual; the places and prop sizes are guesses |
+| `mission=ranger2027beta` | **BETA** of the 2027 RANGER mission (see *The 2027 RANGER mission (beta)* above): a 12 m long, 4 m deep pool (RANGER pools are 12 ft deep), a 15 minute clock, and the manual's tasks and points; the places and prop sizes are guesses |
 | `scenery=on` or `off` | quiet scenery far from the pool: grass beyond the deck and a small koi pond (normally on; also a tick box in **Config**) |
 | `labels=on` or `off` | with a mission: put plaques on the pool floor beside each prop (normally off; **`P`** and the **Labels** button switch them while the page runs) |
 | `pooldepth=2`, `3`, `4` or `6` | how deep the main pool is, in metres (normally 2; the shallow end stays 1 m). Also in **Config** |
 | `poolwidth=1`, `2` or `3` | the main pool is 3 m times this wide (normally 1, so 3 m; 3 is 9 m) |
-| `speed=0.25` to `4` | the power of the red and green thrusters (normally 1). **1 is the normal speed, half of what these thrusters used to give**; 2 is the old strength. The up/down thrusters do not change |
+| `speed=0.25` to `4` | the power of the red and green thrusters (normally 1). **1 is the normal speed: about 0.35 m/s forward at full power, like a scout-class ROV** (the simulator used to be 2.5 times faster: `speed=3.7` gives that pace back, for a fast ROV). Straight up and down is about 0.3 m/s and a full turn about 20 degrees a second; those do not change with this setting |
 | `thrusters=3`, `4`, `6` or `8` | how many thrusters the ROV has (normally 4: red, green and two up/down). **3**: one up/down thruster, so no nose trim. **6**: four angled thrusters on the corner posts (`t1` front left, `t2` front right, `t3` rear left, `t4` rear right) that can also slide the ROV sideways (**`Q`** left, **`E`** right), plus two up/down (`t5`, `t6`). **8**: one thruster at each of the cube's 8 corners, just outside it and tilted 45°, the rear ones the mirror images of the front ones (`t1` to `t4` on the top corners, `t5` to `t8` on the bottom ones: front left, front right, rear left, rear right). They can move the ROV every way, including rolling it (**`U`** / **`O`**). The red switch drives the left thrusters, the green one the right ones, up/down all of them (the keys mix them for you) |
 | `crabs=0` to `5` | how many green crabs crawl on the shallow end (normally 1; the 2026 scout task has two) |
 | `flow=bubbles`, `streaks`, `rings` or `mix` | how the running water is drawn: small bubbles in a narrow plume, thin tracer lines along the flow, ripple rings that expand as they travel out, or rings with a few bubbles (normally `mix`). **`J`** changes it while the page runs. The picture is a little narrower than the real flow: the water moves more gently over a wider area |
@@ -265,6 +307,10 @@ The **Quality** choice and (when no `controls` option is given) the **H-bridge o
 - The full protocol is on this page; the project's `docs/PROTOCOL.md` describes the same lines for the ROS bridge.
 - To give students a fixed setup (for example H-circuit only, 2 rings, no fish), open **Set up the pool**, choose, and send them the link it makes.
 - The page uses no outside web sites (everything is bundled), so a school web filter does not break it.
+
+## Game controller
+
+A game controller (Logitech, Xbox, PlayStation: anything Chrome sees as a gamepad) drives the ROV too, in every keyboard mode. Press any button on it once with the page in front, and a message says **Gamepad connected**. The **left stick** drives and turns (up forward, down reverse, with the steering reversed going backward like a car; the sideways dead zone is bigger, so forward and reverse win), the **right stick** or the **RT / LT** triggers go up and down (and the right stick slides sideways with 6 or 8 thrusters), **RB** / **LB** open and close the claw (hold), **A** is **G** (let go of a ring or hand it to the crew), and **X** switches between the nose and the claw. The sticks give proportional power, and full power at the end; the keyboard and the on-screen switches still work at the same time. A Logitech pad with an **X / D** switch on the back should be on **X**.
 
 ## Music
 

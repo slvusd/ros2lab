@@ -7,7 +7,7 @@ import { DeviceLink } from "./sim/devicelink.js";
 
 export const name = "local sim";
 export const config = parseConfig(typeof location !== "undefined" ? location.search : "");   // ?rings= ?fish= ?poollength= ?poolwidth= ?camera= (see config.js)
-export const defaultTool = "nose";               // scout ROVs mostly use a nose (hook); T switches to the claw
+export const defaultTool = /^ranger/.test(config.mission) ? "claw" : "nose";     // scout ROVs mostly use a nose (hook); a RANGER ROV starts with the claw (its tasks need to grip and turn things); T switches
 export const configurable = { mission: true, controls: true, camera: true, fish: true, rings: true, pool: true, speed: true, crabs: true, current: true };   // what the ?config panel may change here
 setPool(config.poollength, config.poolwidth, config.pooldepth);    // the pool first: rings and fish stand on its floor
 const rov = new Rov({ tool: defaultTool, thrusters: config.thrusters });
@@ -49,6 +49,8 @@ export const reset = () => world.reset();
 /** The mission's crew keys: G (take what the ROV carries to the deck) and the inventory (give the ROV something). */
 export const missionDeliver = () => (rov.mission ? rov.mission.deliver(rov) : "");
 export const missionGive = (id) => (rov.mission ? rov.mission.give(rov, id) : false);
+/** The pool's fish leaps out of the water and flips (when something is scored). Returns true if a fish started to leap. */
+export const fishLeap = () => { const f = rov.props.find((p) => p.type === "fish" && p.mode !== "leap"); return !!(f && f.leap && f.leap(rov)); };
 export const dropRing = (x, y) => world.dropRing(x, y);          // the N key
 /** The Config dialog's thruster mode: 3, 4, 6 or 8 thrusters (the commands go back to zero). */
 export function setThrusters(n) {

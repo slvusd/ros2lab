@@ -17,6 +17,11 @@ import rov_physics as P
 import rov_shape
 from rov_physics import Rov, THRUSTER_LAYOUTS
 
+# These tests check mechanics (mixing, geometry, grips, the stairs), not how fast the ROV goes, and their numbers were made when the thrusters were 3.7 times stronger
+# (SIDE_THRUST and VERT_THRUST 0.5, BUOYANCY 1.5: see rov_physics.py). They run at that strength; test_realistic_speeds in test_physics.py checks the speeds the page has now.
+P.SIDE_THRUST, P.VERT_THRUST, P.BUOYANCY = 0.5, 0.5, 1.5
+P.BUOYANCY_MODES.update({"positive": 1.5, "negative": -1.5})
+
 DT = 1 / 60
 
 

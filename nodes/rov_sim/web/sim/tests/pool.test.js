@@ -1,5 +1,6 @@
 // Pool tests, ported from test_physics.py ("the pool" section). Run: node --test nodes/rov_sim/web/sim/tests/
 import test from "node:test";
+import "./legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { Rov, POOL_REGIONS, ROV_BOTTOM, floorAt, nearestIn } from "../physics.js";
 

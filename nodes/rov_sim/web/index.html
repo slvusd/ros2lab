@@ -161,13 +161,14 @@
   <div style="font: 600 12px -apple-system, system-ui, sans-serif">Keyboard (click the page first)</div>
   <div>Switch box: &nbsp;1 / 2 red &nbsp;&nbsp;&larr; / &rarr; green &nbsp;&nbsp;&darr; / &uarr; down / up</div>
   <div class="nonh">W/Shift forward &nbsp;&nbsp;S/Space reverse &nbsp;&nbsp;A/D turn &nbsp;&nbsp;R/F up/down</div>
-  <div class="nonh">I/K nose up/down &nbsp;&nbsp;Z / C one side only</div>
+  <div class="nonh">Y/M nose up/down &nbsp;&nbsp;Z / C one side only</div>
   <div class="nonh" id="help-t6">Q / E slide left / right</div>
   <div class="nonh" id="help-t8">U / O roll left / right</div>
-  <div>H: H-bridge only (just the switch box) &nbsp;&nbsp;X stop all</div>
+  <div id="help-h">H: H-bridge only (just the switch box) &nbsp;&nbsp;X stop all</div>
+  <div class="nonh">hold Alt (Option) and move the mouse: speed and turn, as far as you move; two-finger swipe left / right: slide sideways (no zoom while Alt is down)</div>
   <div id="help-ring">N drop a new ring where the mouse is</div>
   <div id="help-jets">J change how the running water is drawn</div>
-  <div id="help-claw">[ ] claw closer / wider</div>
+  <div id="help-claw">[ ] claw closer / wider &nbsp; , . roll it &nbsp; / centre</div>
   <div id="help-tool">T claw/nose &nbsp;&nbsp;B buoyancy &nbsp;&nbsp;V reset view (or double-click)</div>
 </div>
 </div>
@@ -175,6 +176,7 @@
   <div class="h">Send commands to:</div>
   <div>/sim/t1 .. /sim/t4 (to t8) &nbsp;Float32 -1..1</div>
   <div>/sim/claw &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Float32 0 closed .. 1 open</div>
+  <div>/sim/wrist &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Float32 -1 .. 1 claw roll</div>
   <div class="h" style="margin-top:3px">Read from:</div>
   <div>/sim/imu &nbsp;/sim/depth &nbsp;/sim/heading</div>
   <div>/sim/joy1 &nbsp;/sim/joy2 &nbsp;(the pads)</div>

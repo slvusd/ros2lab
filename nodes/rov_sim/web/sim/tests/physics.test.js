@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Rov } from "../physics.js";
+import { BUOYANCY_MODES, Rov } from "../physics.js";
 
 const golden = JSON.parse(readFileSync(new URL("./golden/physics.json", import.meta.url)));
 const TOL = 1e-6;
@@ -61,9 +61,9 @@ for (const [name, sc] of Object.entries(golden.ring_scenarios)) {
   });
 }
 
-test("the speed setting scales the red and green thrusters (1x is the new default: half of the old full power), not the vertical ones", async () => {
+test("the speed setting scales the red and green thrusters (1x is the default: 0.135 of the max thrust), not the vertical ones", async () => {
   const { SIDE_THRUST } = await import("../physics.js");
-  assert.equal(SIDE_THRUST, 0.5);
+  assert.equal(SIDE_THRUST, 0.135);
   const us = {};
   for (const sp of [0.25, 1, 2, 4]) {
     const r = new Rov({ buoyancy: 0.0, speed: sp });
@@ -128,3 +128,17 @@ for (const [name, sc] of Object.entries(golden.thruster_scenarios)) {
     assert.equal(row, sc.rows.length);
   });
 }
+
+test("realistic speeds: at full power about 0.3 - 0.45 m/s ahead, 0.3 m/s straight up, a turn of tens of degrees a second, and a float that rises gently (it was 0.84 m/s before)", () => {
+  const run = (cmd, secs, depth, buoyancy = 0.0, pick) => {
+    const r = new Rov({ tool: "claw", buoyancy }); r.x = -2; r.y = 0; r.depth = depth;
+    for (const [k, v] of Object.entries(cmd)) r.set_cmd(k, v);
+    let top = 0; for (let i = 0; i < secs * 60; i++) { r.step(1 / 60); top = Math.max(top, Math.abs(pick(r))); }
+    return top;
+  };
+  const ahead = run({ t1: 1, t2: 1 }, 6, 1.0, 0.0, (r) => r.u), up = run({ t3: 1, t4: 1 }, 4, 3.0, 0.0, (r) => r.w), turn = run({ t1: 1, t2: -1 }, 4, 1.0, 0.0, (r) => r.r);
+  assert.ok(ahead > 0.28 && ahead < 0.45, `ahead ${ahead}`);
+  assert.ok(up > 0.2 && up < 0.4, `up ${up}`);
+  assert.ok(turn > 0.3 && turn < 1.2, `turn ${turn} rad/s`);
+  assert.ok(run({}, 5, 2.0, BUOYANCY_MODES.positive, (r) => r.w) < 0.3, "floating up gently");
+});

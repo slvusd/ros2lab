@@ -1,6 +1,7 @@
 // Fish behaviour tests, ported from test_physics.py. The JS fish uses its own random numbers (see rng.js), so these check
 // BEHAVIOUR (never caught, not stuck, peeks, respects the step), not exact paths. Run: node --test nodes/rov_sim/web/sim/tests/
 import test from "node:test";
+import "./legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { Rov, POOL_REGIONS } from "../physics.js";
 import { CAM_POS, localToWorld } from "../shape.js";

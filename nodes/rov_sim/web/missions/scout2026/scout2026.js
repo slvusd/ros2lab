@@ -134,7 +134,7 @@ export function addTo(rov) {
   // task 2.1: two invasive European green crabs
   m.addItem(new MissionCrab("crab1", "Green crab 1", "crab1", 1.2, -0.9, 0.5));
   m.addItem(new MissionCrab("crab2", "Green crab 2", "crab2", 3.4, 0.9, -0.6));
-  // task 2.2: the iceberg at the surface and two survey markers (they start on the deck: ask the crew for them with Tab at the stairs)
+  // task 2.2: the iceberg at the surface and two survey markers (they start on the deck: ask the crew for them with I at the stairs)
   const iceberg = new Iceberg(1.0, -2.3);
   rov.props.push(iceberg);
   const markers = [m.addItem(new Marker("marker1", "Survey marker 1")), m.addItem(new Marker("marker2", "Survey marker 2"))];

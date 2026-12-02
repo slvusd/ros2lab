@@ -1,5 +1,6 @@
 // The 3, 4, 6 and 8 thruster layouts (ported from test_thrusters.py). Run: node --test nodes/rov_sim/web/sim/tests/
 import test from "node:test";
+import "./legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { Rov, THRUSTER_LAYOUTS, layoutFor, TURN_ARM, VERT_ARM } from "../physics.js";
 import { capsules } from "../shape.js";

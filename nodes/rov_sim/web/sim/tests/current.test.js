@@ -1,5 +1,6 @@
 // The water jets (ported from test_current.py): placement, the jet profile, what the ROV and its IMU feel. Run: node --test nodes/rov_sim/web/sim/tests/
 import test from "node:test";
+import "./legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { Rov, POOL_REGIONS } from "../physics.js";
 import { Jets, addTo as addCurrent, U0, K } from "../current.js";

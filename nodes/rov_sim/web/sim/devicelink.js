@@ -2,6 +2,7 @@
 // (serial.js does the browser part), so it runs in Node tests with a fake device.
 //
 //   device -> sim   p:t1,0.5   thruster 1 ... t8 (-1..1): as many as the ROV has (3, 4, 6 or 8; a thruster it does not have is ignored)      p:claw,1   claw (0 closed .. 1 open)
+//                   p:wrist,0.5   the claw's roll (-1 .. 1; 0 = jaws open sideways, 1 = a quarter turn)
 //                   p:tool,nose   p:reset,1                 s:depth    "send me depth" (repeat every few seconds)
 //   sim -> device   m:depth,0.82   m:heading,90.0   m:pitch,-1.5   m:accel,0.00,0.00,9.81   m:speed,0.12
 //                   (only for channels the device subscribed to; every line <= 32 bytes so it also fits a radio packet)
@@ -94,6 +95,12 @@ export class DeviceLink {
       const v = Number(text);
       if (text === "" || !Number.isFinite(v)) return false;
       rov.claw_target = Math.max(0, Math.min(1, v));
+      return true;
+    }
+    if (name === "wrist") {
+      const v = Number(text);
+      if (text === "" || !Number.isFinite(v)) return false;
+      rov.wrist_target = Math.max(-1, Math.min(1, v));
       return true;
     }
     if (name === "tool") { if (text !== "claw" && text !== "nose") return false; this.world.setTool(text); return true; }

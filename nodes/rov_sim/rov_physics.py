@@ -95,18 +95,22 @@ ROV_BOTTOM = 0.28                     # lowest point below the centre: the botto
                                       # clamps hang below the pipe centre line, so the floor stops THIS, not ROV_HALF
 START = dict(x=-1.5, y=0.0, depth=0.8, yaw=0.0)
 
-SIDE_THRUST = 0.5    # the red (t1) and green (t2) thrusters give this fraction of max_thrust at a command of 1.0: the normal ("1x") speed.
-                     # The `speed` setting multiplies it (0.25 .. 4). It was 1.0 before; halved so the ROV is easier to drive.
+SIDE_THRUST = 0.135  # the red (t1) and green (t2) thrusters give this fraction of max_thrust at a command of 1.0: the normal ("1x") speed.
+                     # The `speed` setting multiplies it (0.25 .. 4). It was 1.0, then 0.5; now 0.135: about 0.35 m/s forward at full power (0.84 m/s before),
+                     # which is nearer a scout-class ROV. speed=3.7 gives the old pace back.
+VERT_THRUST = 0.135  # each vertical thruster gives this fraction of max_thrust at a command of 1.0 (it was 0.5): about 0.3 m/s straight up or down
 TURN_ARM = 0.22      # m: thruster offset from centre line (torque = diff * arm)
 INERTIA = 1.2        # kg m^2 about the vertical axis, incl. added mass
 LIN_DRAG, QUAD_DRAG = 6.0, 10.0      # forward/vertical: N per (m/s), N per (m/s)^2
 YAW_LIN, YAW_QUAD = 1.6, 1.0         # rotation drag
 HEAVE_MASS_BOOST = 1.5               # moving up/down shoves more water (flat frame)
 CLAW_TIME = 0.6                      # seconds to open or close
+WRIST_TIME = 1.0                     # seconds per 1.0 of the claw's roll command (-1 .. 1)
+WRIST_MAX = math.pi / 2              # a roll command of 1.0 is a quarter turn
 
 # Surface and floor behaviour (skipped with hard_limits=True, the old "stop dead" walls)
 SURF_DEPTH = ROV_HALF   # depth at which the top of the cube reaches the water surface
-BUOYANCY = 1.5          # N of spare buoyancy when fully submerged (positive = floats up, gently)
+BUOYANCY = 0.5          # N of spare buoyancy when fully submerged (positive = floats up, gently; it was 1.5, scaled down with the thrusters)
 DEFAULT_BUOYANCY = 0.0   # a new ROV is neutrally buoyant (it hovers); the page's Buoyancy button picks floats / neutral / sinks
 BUOYANCY_MODES = {"positive": BUOYANCY, "neutral": 0.0, "negative": -BUOYANCY}   # the page's Buoyancy button
 EMERGE_SOFT = 0.08      # the first 8 cm out is just the top bars and a bit of foam: buoyancy falls slowly ...
@@ -159,7 +163,7 @@ T_LEFT, T_RIGHT, T_FRONT, T_REAR = "t1", "t2", "t3", "t4"      # thruster channe
 # 8:  one thruster just outside EACH of the cube's 8 corners, all tilted 45 degrees: t1-t4 on the top corners and t5-t8 on the bottom ones (front left,
 #     front right, rear left, rear right). Seen from above each points along the same "X" diagonal as the 6-layout's posts; it also leans up (top corners)
 #     or down (bottom corners) by 45 degrees, so it is 45 / 135 degrees to the PVC. Eight directions give all six movements (kind "c": it has a z lever arm and dz)
-# A horizontal thruster gives max_thrust * SIDE_THRUST * speed newtons at a command of 1.0, a vertical one max_thrust / 2, a corner one CORNER_SHARE of a horizontal one.
+# A horizontal thruster gives max_thrust * SIDE_THRUST * speed newtons at a command of 1.0, a vertical one max_thrust * VERT_THRUST, a corner one CORNER_SHARE of a horizontal one.
 _C = math.sqrt(0.5)
 
 
@@ -245,6 +249,7 @@ class Rov:
         self.cmd = {}                   # thruster commands, each -1..1, by channel name (t1 ... t3, t4, t6 or t8: see THRUSTER_LAYOUTS)
         self.set_layout(thrusters)
         self.claw_target = 0.0          # servo command: 0 closed .. 1 fully open
+        self.wrist_target = 0.0         # claw roll command, -1 .. 1 (0 = jaws open sideways)
         self.reset()
 
     def reset(self):
@@ -252,6 +257,7 @@ class Rov:
         self.x, self.y, self.depth, self.yaw = (START[k] for k in ("x", "y", "depth", "yaw"))
         self.u = self.v = self.w = self.r = 0.0   # speeds: forward, sideways, down, yaw rate
         self.claw = 0.0
+        self.wrist = 0.0                # the claw's roll now, -1 .. 1 (times WRIST_MAX is the angle)
         for k in self.cmd:
             self.cmd[k] = 0.0
         self.pitch = self.pitch_rate = 0.0
@@ -302,8 +308,8 @@ class Rov:
                 pitch_t += th["z"] * tx - th["x"] * tz                                         # forward above the middle tips the nose down; up ahead lifts it
                 roll_t += th["y"] * tz - th["z"] * ty                                          # up on the left lifts the left side; left at the top leans the top left
             else:
-                # each vertical thruster is half of max_thrust; a propeller only pushes water while it is under the surface (heights allow for pitch and roll)
-                f = self.cmd[th["name"]] * mt / 2
+                # each vertical thruster is max_thrust * VERT_THRUST; a propeller only pushes water while it is under the surface (heights allow for pitch and roll)
+                f = self.cmd[th["name"]] * mt * VERT_THRUST
                 f *= clamp(0.5 - (h0 - th["x"] * sp_ + th["y"] * sr_) / 0.08, 0.0, 1.0)        # nose down: the front is lower; right side down: the right is lower
                 fv += f
                 pitch_t -= f * th["x"]                                                         # a push up ahead of the middle lifts the nose (nose DOWN is positive)
@@ -358,6 +364,8 @@ class Rov:
         k = dt / CLAW_TIME
         self.claw += clamp(self.claw_target - self.claw, -k, k)   # servo turns at a fixed speed
         self.claw = max(self.claw, self.claw_floor)
+        kw = dt / WRIST_TIME
+        self.wrist += clamp(self.wrist_target - self.wrist, -kw, kw)
         self.pitch_torque = 0.0
         self.claw_floor = 0.0                # extras that hold something in the jaws set it again below
         for p in self.props:
@@ -484,7 +492,7 @@ class Rov:
 
     def state(self, keys=False):
         return {"x": self.x, "y": self.y, "depth": self.depth, "yaw": self.yaw,
-                **self.cmd, "thrusters": self.thrusters, "layout": self.layout, "claw": self.claw,
+                **self.cmd, "thrusters": self.thrusters, "layout": self.layout, "claw": self.claw, "wrist": self.wrist,
                 "speed": math.sqrt(self.u ** 2 + self.v ** 2 + self.w ** 2),
                 "splash_n": self.splash_n, "splash_v": self.splash_v,
                 "floor_n": self.floor_n, "floor_v": self.floor_v,

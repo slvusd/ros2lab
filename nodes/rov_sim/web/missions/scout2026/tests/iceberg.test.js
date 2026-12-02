@@ -1,5 +1,6 @@
 // Phase 3: the iceberg and the survey markers (task 2.2): the markers start on the deck (inventory), Velcro sticks on contact. Run: node --test nodes/rov_sim/web/missions/
 import test from "node:test";
+import "../../../sim/tests/legacy.js";               // (a test of mechanics, not of the pace: run at the old thruster strength)
 import assert from "node:assert/strict";
 import { Rov, setPool } from "../../../sim/physics.js";
 import { addTo } from "../scout2026.js";
