@@ -31,8 +31,18 @@
   /* two on-screen joysticks side by side under the toolbar (top right): drag with the mouse, they spring back to centre */
   #rightcol { position: fixed; top: 58px; right: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #joys { display: flex; gap: 8px; }
-  #cam { position: static; text-align: center; padding: 6px 8px 4px; }
-  #camview { display: block; width: 192px; height: 144px; border-radius: 4px; background: #000; }
+  #camrow { display: flex; gap: 8px; align-items: flex-start; }                           /* the two cameras side by side */
+  #cam, #camdown { position: static; text-align: center; padding: 6px 8px 4px; }
+  #camview, #camdownview { display: block; width: 160px; height: 120px; border-radius: 4px; background: #000; }
+  /* "Cameras" view: no pool at all, just the camera pictures, big, like a driver's monitors at the competition */
+  body.camsonly { background: #05080c; }
+  body.camsonly #cam, body.camsonly #camdown { position: fixed; top: 64px; width: calc((100vw - 300px) / 2 - 8px); height: calc(100vh - 80px); box-sizing: border-box; z-index: 5; display: flex !important; flex-direction: column; background: #0a1118; }
+  body.camsonly #cam { left: 10px; } body.camsonly #camdown { left: calc((100vw - 300px) / 2 + 10px); }       /* (the right-hand 290 px keep the mission's clock and board) */
+  body.camsonly #keyhelp, body.camsonly #topics { display: none !important; }
+  body.camsonly #hud { z-index: 10; background: rgba(8, 30, 50, .85); }                  /* the thruster / sensor panel floats on top of the pictures */
+  body.camsonly #btns { z-index: 10; }
+  body.camsonly #camview, body.camsonly #camdownview { width: 100%; height: auto; flex: 1; min-height: 0; object-fit: contain; }
+  body.camsonly .joycap { font-size: 14px; padding-top: 4px; }
   .joy { position: static; text-align: center; padding: 6px 8px 4px; }
   .joypad { position: relative; width: 92px; height: 92px; border-radius: 50%; cursor: grab; touch-action: none;
             border: 1px solid rgba(255,255,255,.4);
@@ -76,7 +86,7 @@
     html, body { font-size: 12px; }
     .panel { padding: 6px 8px; }
     #hud { min-width: 190px; }
-    #camview { width: 160px; height: 120px; }
+    #camview, #camdownview { width: 128px; height: 96px; }
     #rightcol { top: 52px; gap: 6px; }
     button { padding: 4px 8px; }
     #keyhelp, #topics { font-size: 11px !important; }
@@ -89,6 +99,11 @@
   #toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 40; max-width: min(90vw, 28rem); text-align: center;
            background: rgba(8, 30, 50, .9); color: #fff; padding: 8px 14px; border-radius: 8px; pointer-events: none; }
   button.off { opacity: .55; }
+  /* the Alt + mouse stick: a ring where Alt went down, a dot where the pointer is, and what it asks for */
+  #altstick { position: fixed; z-index: 35; pointer-events: none; display: none; border: 2px solid rgba(242,183,5,.75); border-radius: 50%; box-sizing: border-box; }
+  #altstick .dead { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border: 1px dashed rgba(242,183,5,.6); border-radius: 50%; }
+  #altstick .dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #f2b705; box-shadow: 0 0 6px #000; }
+  #altstick .txt { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 4px; white-space: nowrap; font: 12px ui-monospace, Menlo, monospace; background: rgba(8,30,50,.85); color: #fff; padding: 2px 8px; border-radius: 6px; }
   a.btnlink { background: #1d6f9f; color: #fff; border-radius: 6px; padding: 5px 10px; text-decoration: none; cursor: pointer; }
   a.btnlink:hover { filter: brightness(1.15); }
   button:hover { filter: brightness(1.15); }
@@ -135,8 +150,13 @@
     <div class="joypad" data-n="2"><div class="joyknob"></div></div><div class="joycap" id="joycap2">joy2</div>
   </div>
 </div>
+<div id="camrow">
 <div id="cam" class="panel" title="The ROV's own camera: top front, looking forward, with the front of the claw in view">
   <canvas id="camview" width="320" height="240"></canvas><div class="joycap">ROV camera</div>
+</div>
+<div id="camdown" class="panel" title="A second camera hanging under the ROV, looking straight down at the floor (the top of the picture is the front of the ROV)">
+  <canvas id="camdownview" width="320" height="240"></canvas><div class="joycap">Down camera</div>
+</div>
 </div>
 </div>
 <div id="btns" class="panel">
@@ -146,6 +166,7 @@
   <button data-view="deck" title="Stand on the deck at the edge of the pool, looking down at the ROV and what it is working on (wheel: zoom)">Deck</button>
   <button data-view="follow">Follow</button>
   <button data-view="top">Top</button>
+  <button data-view="cams" id="camsbtn" style="display:none" title="Only the camera pictures, no pool: what a driver sees at the competition (needs the camera on)">Cameras</button>
   <button id="labels" style="display:none" title="Plaques on the pool floor: the task, what the prop is, and the real-world thing it stands for (P)">Labels</button>
   <button id="current" style="display:none" title="Run water out of the two outlets in the side wall: a current that pushes and tilts the ROV">Current: off</button>
   <button id="fx" title="Refraction + water ripples (experimental)">Water FX</button>

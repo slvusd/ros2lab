@@ -94,7 +94,7 @@ export const POOL_PRESETS = [[1, 1, "Standard"], [2, 1, "Long"], [1, 2, "Wide"],
 export const poolSizeText = (length, width) => `${6 * length} m × ${3 * width} m`;
 
 /** The camera view the page starts in: ?view=orbit|deck|follow|top (any case), else Deck for the Scout mission (the crew stands on the deck) and Orbit for everything else. (An address-only option, not part of the Config dialog.) */
-export const VIEWS = ["orbit", "deck", "follow", "top"];
+export const VIEWS = ["orbit", "deck", "follow", "top", "cams"];
 export function startView(search = "", mission = "none") {
   const v = (new URLSearchParams(search).get("view") || "").trim().toLowerCase();
   return VIEWS.includes(v) ? v : /^(scout|ranger)/.test(mission) ? "deck" : "orbit";

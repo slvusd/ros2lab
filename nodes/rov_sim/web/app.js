@@ -2,7 +2,7 @@
 // Coordinates: sim x = forward, y = left, depth = down  ->  three.js (x, -depth, -y).
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
-import { GAME_KEYS, SWITCHES, computeCommand, mouseStickFrom, wheelStrafe, switchPositions, switchValues } from "./controls.js";
+import { GAME_KEYS, SWITCHES, MOUSE_STICK_PX, computeCommand, mouseStickFrom, wheelStrafe, switchPositions, switchValues } from "./controls.js";
 import { MAX_RINGS, parseConfig, toQuery, poolSizeText, startView } from "./config.js";
 import { layoutFor } from "./sim/physics.js";
 import { deckEye, nearestSide } from "./deckcam.js";                      // (the thruster layouts: the same table the server uses; the state carries its own)
@@ -570,6 +570,12 @@ bar([0.25, H, 0], [0.19, H - 0.045, 0], 0.012, camModel);                       
     new THREE.MeshStandardMaterial({ color: 0x1d4f7a, roughness: 0.1, metalness: 0.6 }));
   lens.position.set(0.2225, H - 0.05, 0);
   camModel.add(housing, lens);
+  bar([0.10, -H, 0], [0.10, -H - 0.03, 0], 0.012, camModel);                         // the down camera: a small housing hanging under the bottom frame, lens pointing down at the floor
+  const dhousing = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.04, 0.075), DARK);
+  dhousing.position.set(0.10, -H - 0.05, 0);
+  const dlens = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.012, 16), new THREE.MeshStandardMaterial({ color: 0x1d4f7a, roughness: 0.1, metalness: 0.6 }));
+  dlens.position.set(0.10, -H - 0.076, 0);
+  camModel.add(dhousing, dlens);
 }
 rov.add(camModel);
 camModel.visible = cfg.camera;
@@ -578,6 +584,11 @@ rovCam.rotation.order = "YXZ";
 rovCam.rotation.set(-0.5, -Math.PI / 2, 0);        // look along the ROV's +x (yaw -90 deg), tilted down 0.5 rad (~29 deg)
 rovCam.position.set(0.23, H - 0.05, 0);
 rov.add(rovCam);
+const downCam = new THREE.PerspectiveCamera(90, 4 / 3, 0.03, 40);              // straight down; the top of its picture is the front of the ROV (so the claw is at the top)
+downCam.rotation.order = "YXZ";
+downCam.rotation.set(-Math.PI / 2, -Math.PI / 2, 0);
+downCam.position.set(0.10, -H - 0.08, 0);
+rov.add(downCam);
 
 // ---- mounts: every thruster is clamped to a real frame member, with pipes where needed ----
 function collar(x, y, z, sx, sy, sz) {              // a dark clamp block
@@ -887,9 +898,25 @@ const pointerSw = [0, 0, 0];                                  // the on-screen s
 let altDown = false, altOrigin = null, lastMouse = [0, 0], mouseStick = null, altHinted = false, wheelSlide = 0, wheelAt = 0;     // wheelSlide: a two-finger sideways swipe while Alt is held slides the ROV sideways (6 or 8 thrusters)
 const withMouse = (pad0) => { const pad = wheelSlide ? { ...(pad0 || { fwd: 0, turn: 0, up: 0, strafe: 0 }), strafe: Math.max(-1, Math.min(1, (pad0 ? pad0.strafe : 0) + wheelSlide)) } : pad0; const ms = mouseStick && wheelSlide ? { ...mouseStick, strafe: 0 } : mouseStick; return mix2(pad, ms); };
 const mix2 = (pad, mouseStick) => (!mouseStick ? pad : !pad ? mouseStick : { fwd: Math.max(-1, Math.min(1, pad.fwd + mouseStick.fwd)), turn: Math.max(-1, Math.min(1, pad.turn + mouseStick.turn)), up: pad.up, strafe: pad.strafe });
+const stickEl = document.createElement("div"); stickEl.id = "altstick";
+stickEl.innerHTML = '<div class="dead"></div><div class="dot"></div><div class="txt"></div>';
+stickEl.style.width = stickEl.style.height = 2 * MOUSE_STICK_PX + "px";
+document.body.appendChild(stickEl);
+function drawStick() {                                                                          // the ring (where Alt went down), the dot (the pointer) and in words what it asks for
+  stickEl.style.display = altDown && altOrigin ? "block" : "none";
+  if (!altDown || !altOrigin) return;
+  stickEl.style.left = altOrigin[0] - MOUSE_STICK_PX + "px"; stickEl.style.top = altOrigin[1] - MOUSE_STICK_PX + "px";
+  let dx = lastMouse[0] - altOrigin[0], dy = lastMouse[1] - altOrigin[1]; const d = Math.hypot(dx, dy); if (d > MOUSE_STICK_PX) { dx *= MOUSE_STICK_PX / d; dy *= MOUSE_STICK_PX / d; }
+  const dot = stickEl.querySelector(".dot"); dot.style.left = MOUSE_STICK_PX + dx + "px"; dot.style.top = MOUSE_STICK_PX + dy + "px";
+  const pc = (v) => Math.round(Math.abs(v) * 100) + "%", s = mouseStick || { fwd: 0, turn: 0 }, parts = [];
+  if (s.fwd) parts.push(`${s.fwd > 0 ? "forward" : "reverse"} ${pc(s.fwd)}`);
+  if (s.turn) parts.push(`turn ${s.turn > 0 ? "right" : "left"} ${pc(s.turn)}`);
+  if (wheelSlide) parts.push(`slide ${wheelSlide > 0 ? "right" : "left"} ${pc(wheelSlide)}`);
+  stickEl.querySelector(".txt").textContent = parts.length ? parts.join("   ") : "Alt: move the mouse; swipe left / right to slide";
+}
 function altStick(on) {
   if (on === altDown) return;
-  altDown = on; altOrigin = on ? [...lastMouse] : null;
+  altDown = on; altOrigin = on ? [...lastMouse] : null; drawStick();
   if (on && !altHinted) { altHinted = true; toast("Alt + mouse: up / down = forward / back, left / right = turn; a two-finger swipe left / right = slide sideways (a longer move is faster)"); }
   else if (!on && (mouseStick || wheelSlide)) { mouseStick = null; wheelSlide = 0; sendCommand(); }
 }
@@ -899,6 +926,7 @@ window.addEventListener("mousemove", (e) => {
   if (!e.altKey) { altStick(false); return; }                                                    // (Alt was let go while the page was not looking)
   const s = mouseStickFrom(e.clientX - altOrigin[0], e.clientY - altOrigin[1]);
   if (JSON.stringify(s) !== JSON.stringify(mouseStick)) { mouseStick = s; sendCommand(); }
+  drawStick();
 });
 window.addEventListener("keydown", (e) => { if ((e.code === "AltLeft" || e.code === "AltRight") && state.keys && !document.getElementById("configui")) { e.preventDefault(); altStick(true); } });
 window.addEventListener("keyup", (e) => { if (e.code === "AltLeft" || e.code === "AltRight") altStick(false); });
@@ -911,7 +939,7 @@ window.addEventListener("wheel", (e) => {                                       
   if (!altDown) altStick(true);
   const inverted = e.webkitDirectionInvertedFromDevice ?? /Mac/.test(navigator.platform);
   wheelSlide = wheelStrafe(e.deltaX, inverted); wheelAt = now;
-  sendCommand();
+  sendCommand(); drawStick();
 }, { passive: false, capture: true });
 let gamepadMod = null, padAnalog = null, padKey = "", padSeen = false, padA = false, padX = false;      // a game controller (gamepad.js, optional): its sticks are added to the keys' command
 import("./gamepad.js").then((m) => { gamepadMod = m; }).catch(() => { /* no gamepad support */ });
@@ -1100,7 +1128,7 @@ function resetView() {
   overviewCamera();
 }
 renderer.domElement.addEventListener("dblclick", () => { if (view === "deck") { deck.pan.set(0, 0, 0); deck.zoom = 1.0; } else resetView(); });
-let view = "orbit";
+let view = "orbit", camPanelsReady = false;      // (camPanelsReady: the quality tier, which says whether the camera is drawn, has been chosen)
 /** The rectangle of the pool region the ROV is over (or the nearest one): the edges the Deck view's person stands at. */
 function deckRegion(x, z) {
   const inR = regions.filter((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
@@ -1162,6 +1190,9 @@ function setView(v) {
   const was = view;
   view = v;
   controls.enabled = v === "orbit";
+  document.body.classList.toggle("camsonly", v === "cams");                      // Cameras: no pool, only the camera pictures
+  renderer.domElement.style.visibility = v === "cams" ? "hidden" : "";
+  if (camPanelsReady) applyCamPanels();
   if (v !== "deck" && camera.fov !== FOV0) { camera.fov = FOV0; camera.updateProjectionMatrix(); }
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   const pc = poolCenter();
@@ -1183,7 +1214,7 @@ $("reset").addEventListener("click", () => {
   backend.reset();
   held.clear(); clawCmd = 0; wristCmd = 0; sendCommand();
 });
-setView(startView(location.search, cfg.mission));                 // /?view=orbit|deck|follow|top (a mission starts on the deck)
+{ const v0 = startView(location.search, cfg.mission); setView(v0 === "cams" && !cfg.camera ? "orbit" : v0); }                 // /?view=orbit|deck|follow|top (a mission starts on the deck)
 { const c = new URLSearchParams(location.search).get("cam");               // e.g. /?cam=6,-1,0
   const tg = new URLSearchParams(location.search).get("target");            // e.g. /?cam=..&target=-1,-1,0
   if (tg) controls.target.set(...tg.split(",").map(Number));
@@ -1267,7 +1298,7 @@ function frame(now) {
     clawCmd = clamp01(clawCmd + dClaw * 0.8 * dt);
     if (now - lastClawSend > 50) { lastClawSend = now; sendCommand(); }
   }
-  if (wheelSlide && now - wheelAt > 120) { wheelSlide = 0; sendCommand(); }                         // the swipe has stopped: stop sliding
+  if (wheelSlide && now - wheelAt > 120) { wheelSlide = 0; sendCommand(); drawStick(); }                         // the swipe has stopped: stop sliding
   const dWrist = (held.has("Period") ? 1 : 0) - (held.has("Comma") ? 1 : 0);        // , and . roll the claw (the command stays where you leave it; the / key centres it)
   if (dWrist && state.keys && backend.features.claw) {
     wristCmd = Math.max(-1, Math.min(1, wristCmd + dWrist * 0.8 * dt));
@@ -1346,8 +1377,9 @@ function frame(now) {
   scene.fog = under ? UNDER_FOG : null;
 
   updateHud();
-  renderScene();
-  if (camEvery && now - lastCamDraw > camEvery) { lastCamDraw = now; drawRovCamera(); }       // ~15 pictures a second (fewer on slow machines)
+  if (view !== "cams") renderScene();                                            // (the Cameras view draws no pool at all)
+  const every = camEvery || (view === "cams" && cfg.camera ? 250 : 0);         // (in the Cameras view the pictures are drawn even on the lowest quality tier)
+  if (every && now - lastCamDraw > every) { lastCamDraw = now; drawRovCamera(); }       // ~15 pictures a second (fewer on slow machines)
 }
 
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.004);
@@ -1411,18 +1443,18 @@ const blitMat = new THREE.ShaderMaterial({         // linear -> sRGB: rendering 
     }`, depthTest: false, depthWrite: false });
 blitScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blitMat));
 const camPixels = new Uint8Array(CAM_W * CAM_H * 4), camImage = new ImageData(CAM_W, CAM_H);
-const camCtx = $("camview").getContext("2d");
+const camFeeds = [{ cam: rovCam, ctx: $("camview").getContext("2d") }, { cam: downCam, ctx: $("camdownview").getContext("2d") }];     // the forward camera and the down camera
 let lastCamDraw = 0;
-function drawRovCamera() {
-  rov.updateMatrixWorld(true);
-  rovCam.getWorldPosition(_wp);
+function drawRovCamera() { rov.updateMatrixWorld(true); for (const f of camFeeds) drawCamFeed(f.cam, f.ctx); }
+function drawCamFeed(cam, camCtx) {
+  cam.getWorldPosition(_wp);
   const under = _wp.y < 0 && insidePool(_wp.x, _wp.z);
   // the camera sees solid walls: undo the x-ray fading (set for the main camera) while we draw, then put it back
   const saved = solids.map((m) => [m.material.opacity, m.material.depthWrite]);
   for (const m of solids) { m.material.opacity = 1; m.material.depthWrite = true; }
   const bg = scene.background, fog = scene.fog;
   scene.background = under ? WATER : SKY; scene.fog = under ? UNDER_FOG : null;
-  renderView(rovCam, camRefract, camOut, camSize);
+  renderView(cam, camRefract, camOut, camSize);
   blitMat.uniforms.tex.value = camOut.texture;
   renderer.setRenderTarget(camBytes);
   renderer.render(blitScene, blitCam);
@@ -1451,12 +1483,19 @@ const LOW_FPS = Number(new URLSearchParams(location.search).get("lowfps")) || 28
 let qualityMode = "auto", tier = 0, camEvery = 66, graceUntil = 0, winStart = 0, winFrames = 0, lastFrameT = 0, lastFps = 0;
 try { const q = localStorage.getItem("rovQuality"); if (q === "auto" || q === "high" || q === "low") qualityMode = q; } catch (e) { /* ignore */ }
 const weakMachine = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+/** The two camera windows: shown when the camera is on (and being drawn); the Cameras button only when the camera is on at all. */
+function applyCamPanels() {
+  camPanelsReady = true;
+  const on = cfg.camera && (camEvery > 0 || view === "cams");
+  $("cam").style.display = on ? "" : "none"; $("camdown").style.display = on ? "" : "none";
+  $("camsbtn").style.display = cfg.camera ? "" : "none";
+}
 function applyTier(t) {
   tier = t;
   const T = TIERS[t];
   setFx(T.fx ? fxUser : false, false);
   camEvery = cfg.camera ? T.cam : 0; maxPR = T.pr;                       // no camera on this ROV (?camera=off): never draw its picture
-  $("cam").style.display = camEvery ? "" : "none";
+  applyCamPanels();
   winStart = 0; graceUntil = performance.now() + 1500;          // let shaders compile before measuring again
   $("quality").textContent = qualityMode === "auto" ? `Quality: Auto (${T.name})` : `Quality: ${T.name}`;
   onResize();

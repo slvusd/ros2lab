@@ -112,7 +112,7 @@ export function wheelStrafe(deltaX, inverted = false) {
 
 /** The mouse as a joystick (Alt held): how far the pointer has moved since Alt went down, in pixels, as { fwd, turn, up, strafe } (each -1..1), or null in the dead zone. Up the screen = forward;
  *  `MOUSE_STICK_PX` of travel is full power, a short move is slow. Going backward the steering is reversed, like a car (as with the game controller). */
-export const MOUSE_STICK_PX = 140, MOUSE_DEAD_PX = 6;
+export const MOUSE_STICK_PX = 140, MOUSE_DEAD_PX = 16;      // (a trackpad swipe nudges the pointer a few pixels: that must not turn the ROV)
 export function mouseStickFrom(dx, dy) {
   const f = (d) => (Math.abs(d) < MOUSE_DEAD_PX ? 0 : Math.max(-1, Math.min(1, Math.round((Math.sign(d) * (Math.abs(d) - MOUSE_DEAD_PX)) / (MOUSE_STICK_PX - MOUSE_DEAD_PX) * 100) / 100)));
   const fwd = 0 - f(dy);
