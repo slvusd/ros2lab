@@ -335,15 +335,15 @@ const SLIDES = [
     "kicker": "Final Project",
     "title": "Your Controller Talks to the ROV",
     "subtitle": "One line of text at a time, over USB",
-    "notes": "Today: the protocol and the plan, before any controller code. Students who are still finishing ADC can work on the organizer's Raw Readings section first. The point of writing the protocol by hand is that it is the same publish pattern they will meet in ROS2: a topic name and a value."
+    "notes": "Today: the protocol and the plan, before any controller code. The point of writing the protocol by hand is that it is the same publish pattern they will meet in ROS2: a topic name and a value."
   },
   {
     "kind": "bullets",
     "kicker": "The big picture",
-    "title": "Knob In, Thruster Out",
+    "title": "Tilt In, Thruster Out",
     "bullets": [
-      "Pot or joystick: a voltage",
-      "Pico or micro:bit: a number, then a line of text",
+      "micro:bit: tilt, buttons, the logo",
+      "Your program: a number, then a line of text",
       "USB cable: carries the text",
       "Simulator: turns the text into thrust"
     ],
@@ -359,7 +359,7 @@ const SLIDES = [
       "A newline ends a message",
       "Same speed on both ends: 115200 baud"
     ],
-    "notes": "Baud is symbols per second; both ends must agree or you get garbage. The simulator opens the port at 115200 itself, and the Pico and micro:bit both default to it, so students never set it. They only need to know what it means."
+    "notes": "Baud is symbols per second; both ends must agree or you get garbage. The simulator opens the port at 115200 itself, and the micro:bit defaults to it, so students never set it. They only need to know what it means."
   },
   {
     "kind": "bullets",
@@ -396,7 +396,7 @@ const SLIDES = [
       "p:t1,0 is stopped",
       "p:t1,-1.0 is full reverse"
     ],
-    "notes": "These are exactly the three messages Handout 2 asks them to write out in section 4. The value is just text on the wire: the digits and the minus sign are characters."
+    "notes": "These are exactly the three messages Handout 2 asks them to write out in section 5. The value is just text on the wire: the digits and the minus sign are characters."
   },
   {
     "kind": "bullets",
@@ -412,15 +412,15 @@ const SLIDES = [
   },
   {
     "kind": "bullets",
-    "kicker": "Pico",
+    "kicker": "micro:bit",
     "title": "print() Is the Serial Write",
     "bullets": [
       "print(\"p:t1,0.5\") goes out over USB",
       "print adds the newline for you",
-      "Same on the micro:bit",
-      "No library needed"
+      "Reading answers back: uart.readline()",
+      "Sending needs no library"
     ],
-    "notes": "Because print() ends with a newline, they get the line ending for free on both boards. If they bypass print and use sys.stdout.write, they must add the newline themselves."
+    "notes": "Because print() ends with a newline, they get the line ending for free. If they bypass print and use uart.write, they must add the newline themselves."
   },
   {
     "kind": "bullets",
@@ -439,8 +439,8 @@ const SLIDES = [
     "kicker": "Mapping",
     "title": "Raw Reading to -1 to 1",
     "bullets": [
-      "Pico: read_u16() gives 0 to 65535",
-      "micro:bit: read_analog() gives 0 to 1023",
+      "micro:bit tilt: about -1000 to 1000",
+      "Level reads near 0, but not exactly",
       "The simulator wants -1 to 1",
       "Mapping: a range in, a range out"
     ],
@@ -449,13 +449,13 @@ const SLIDES = [
   {
     "kind": "bullets",
     "kicker": "Predict",
-    "title": "Knob in the Middle",
+    "title": "Board Held Level",
     "bullets": [
-      "Knob centered: what should you send?",
-      "Raw reads 32000 on a Pico. Is that stopped?",
+      "Board level: what should you send?",
+      "Level reads 40. Is that stopped?",
       "What does a jittery center do to the ROV?"
     ],
-    "notes": "Answers: send 0, but only if your own measured middle really maps to 0; a reading that wobbles around the middle makes the thruster twitch. This sets up the stretch goals of a dead zone and smoothing."
+    "notes": "Answers: send 0, but only if your own measured middle really maps to 0; a reading that wobbles around the middle makes the thruster twitch. This sets up the goals of a dead zone and smoothing."
   },
   {
     "kind": "bullets",
@@ -467,7 +467,7 @@ const SLIDES = [
       "The simulator handles around 16 lines a second",
       "No sleep means a flood of lines"
     ],
-    "notes": "A tight loop can send thousands of lines a second. The receiving side has a small buffer; on a micro:bit especially, flooding gives half lines and lag. A 50 to 100 ms sleep is about right. time.sleep(0.05) on the Pico, sleep(50) from the microbit module."
+    "notes": "A tight loop can send thousands of lines a second. The receiving side has a small buffer; on a micro:bit especially, flooding gives half lines and lag. A 50 to 100 ms sleep is about right. sleep(50) from the microbit module."
   },
   {
     "kind": "bullets",
@@ -479,7 +479,7 @@ const SLIDES = [
       "Ask again whenever you want a fresh one",
       "Also: heading, pitch, speed, accel"
     ],
-    "notes": "r: is a feature of our simulator, not ROS2, chosen because it is the most obvious way to start: ask a question, get one answer. In ROS2 a node subscribes and the data keeps coming, which is what s:depth does here (it lapses after 15 seconds, so it must be repeated). On the Pico, read the answer with sys.stdin and select.poll so the program never freezes waiting. Split the reply at the comma and convert with float().",
+    "notes": "r: is a feature of our simulator, not ROS2, chosen because it is the most obvious way to start: ask a question, get one answer. In ROS2 a node subscribes and the data keeps coming, which is what s:depth does here (it lapses after 15 seconds, so it must be repeated). On the micro:bit, read the answer with uart.readline(), which returns None if nothing has come yet, so the program never freezes waiting. Split the reply at the comma and convert with float().",
     "down": [
       {
         "kind": "bullets",
@@ -517,7 +517,7 @@ const SLIDES = [
       "Write your three exact messages",
       "Print before you send"
     ],
-    "notes": "Handout 2. Circulate during the planning time and check sections 2 and 4 first: real measured numbers, and three messages that match the format on slide 4.",
+    "notes": "Handout 2. Circulate during the planning time and check sections 2, 3 and 5 first: real measured numbers, and three messages that match the format on slide 4.",
     "down": [
       {
         "kind": "bullets",
@@ -535,15 +535,41 @@ const SLIDES = [
   },
   {
     "kind": "bullets",
-    "kicker": "Challenge",
-    "title": "Write a Controller Class",
+    "kicker": "Two sources",
+    "title": "Inputs From Two Places",
     "bullets": [
-      "Attributes: pin, raw min, raw max",
-      "Methods: read, map, send",
-      "What does each method return?",
-      "Plan it on paper first"
+      "The micro:bit: tilt, buttons, the logo",
+      "The simulator: depth, heading, pitch (ask with r:)",
+      "Your program can use both at once",
+      "Decide with an if"
     ],
-    "notes": "No-spoiler rule: show no code. The organizer's section 5 has a Controller box with spaces for attributes and methods. Ask for each method what goes in and what comes out; send may return nothing, and that is a fine answer.",
+    "notes": "Draw two arrows into the program box on the board from the earlier diagram: one from the micro:bit, one back from the pool. The logo touch needs a micro:bit v2 (pin_logo.is_touched()); on a v1, use A+B together. Depth is metres below the surface, so 0 is the surface.",
+    "down": [
+      {
+        "kind": "bullets",
+        "kicker": "A goal for teams",
+        "title": "Two Micro:bits, One ROV",
+        "bullets": [
+          "Radio carries the same lines, no USB cable",
+          "A gateway micro:bit plugs into the computer",
+          "Pilot 1: t1 and t2. Pilot 2: t3, t4 and the claw",
+          "Same group number, one group per team"
+        ],
+        "notes": "Handout: Two micro:bits, One ROV (radio). The gateway is nodes/microbit/microbit/gateway.py, which passes radio packets to USB and USB lines to radio unchanged; set its GROUP and have each pilot use the same number. The radio code has not been run on real hardware yet, so try it with one team first. Two pilots must not send the same thruster, because the last value wins. Radio is shared and unencrypted, so give every team its own group."
+      }
+    ]
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Challenge",
+    "title": "Make It Decide",
+    "bullets": [
+      "Read the depth with r:depth",
+      "Change how the controls work at a certain depth",
+      "Touch the logo: pretend the link is lost, and surface",
+      "Plan the rules on paper first"
+    ],
+    "notes": "No-spoiler rule: show no code. Organizer section 6 has the rules table: if, where the input comes from, then. Note for the teacher: today the simulator zeroes the thrusters when the cable is unplugged but does NOT surface the ROV, and a program that simply stops talking leaves the last command running, so surfacing on a lost link has to be written in the student's own program. The logo touch is the safe way to rehearse it. If you want the simulator itself to surface on a lost link, that would be a new feature. Check the current competition manual for the exact wording of the comms-loss task before telling students what it requires.",
     "challenge": true,
     "down": [
       {
@@ -551,11 +577,12 @@ const SLIDES = [
         "kicker": "If a group is stuck",
         "title": "A Nudge, Not the Answer",
         "bullets": [
-          "Which values never change after setup?",
-          "Which method talks to the hardware?",
-          "Could map be tested with no hardware?"
+          "Which thrusters make it go up?",
+          "How do you know it reached the surface?",
+          "What should the controls do after the logo is touched?",
+          "Print the depth before you act on it"
         ],
-        "notes": "Guiding questions only. The last one is the real design point: map takes a number and returns a number, so it can be tested by calling it with made-up readings."
+        "notes": "Guiding questions only. Up is the + direction on the vertical thrusters; depth near 0 means the surface. Print each decision in Thonny before sending, so a wrong condition does not drive the ROV somewhere unexpected."
       }
     ]
   },

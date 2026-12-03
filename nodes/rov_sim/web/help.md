@@ -289,7 +289,7 @@ A micro:bit that talks over the **radio** can use the same lines through a gatew
 | Nothing moves | look at the log: do the `p:` lines arrive? Is the value between -1 and 1? Is a program still `print`ing text that is not a line? |
 | It moves, then stops by itself | the cable came loose, or the board reset: the thrusters stop when the link breaks |
 
-Printable handouts for a class project: the [serial protocol cheat sheet](handout.html?doc=cheatsheet) and the [final project planning organizer](handout.html?doc=planner) (each has a Print button).
+Printable handouts for a class project: the [serial protocol cheat sheet](handout.html?doc=cheatsheet) and the [final project planning organizer](handout.html?doc=planner) and the [two micro:bits over radio handout](handout.html?doc=radio) (each has a Print button).
 
 ## Page options and settings {#options}
 

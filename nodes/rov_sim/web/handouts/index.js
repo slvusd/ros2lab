@@ -2,4 +2,5 @@
 export const HANDOUTS = {
   cheatsheet: "serial-cheat-sheet.md",
   planner: "final-project-planner.md",
+  radio: "radio-two-microbits.md",
 };

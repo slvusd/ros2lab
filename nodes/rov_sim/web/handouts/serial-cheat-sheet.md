@@ -1,6 +1,4 @@
-# Serial Protocol Cheat Sheet
-
-**Name:** ______________________  **Period:** ______
+# micro:bit Cheat Sheet: Controlling the ROV
 
 > **serial:** bytes sent one after another
 
@@ -8,7 +6,7 @@
 
 > **baud rate:** bits per second, same on both ends: `115200`
 
-> **ADC:** turns a voltage into a number
+> **sensor:** measures something and gives your program a number
 
 > **mapping:** a number in one range becomes the matching one in another
 
@@ -29,7 +27,7 @@
 
 ## 2. Sending one line
 
-`print()` writes a line out over USB serial and adds the newline for you. It is the same on the Pico and the micro:bit.
+`print()` writes a line out over USB serial and adds the newline for you. On the micro:bit it goes straight to the USB cable.
 
 | You write | Notes |
 |---|---|
@@ -43,7 +41,7 @@ Mapping asks one question: **how far along its range is the reading?** Then find
 
 | | Low | Middle | High |
 |---|---|---|---|
-| Your pot (measure it) | `min` | `middle` | `max` |
+| Your sensor (measure it) | `min` | `middle` | `max` |
 | Simulator | `-1.0` | `0` | `1.0` |
 
 Three steps to put in order: subtract the low end, divide by the span (now `0` to `1`), stretch and shift to `-1` to `1`. Use the min and max you measured, not the textbook ones.
@@ -76,62 +74,59 @@ print("p:t1," + str(power))      # build the line from a number
 print("p:t1,%.2f" % power)       # same, rounded to 2 places
 ```
 
-### B. Stop
+### B. Stop, and a decision
 
 ```python
-print("p:t1,0")                  # send this when the knob is centered, or when you quit
+print("p:t1,0")                  # send this when the board is level, or when you quit
+
+from microbit import pin_logo
+if pin_logo.is_touched():        # micro:bit v2: touch the gold logo
+    print("p:t1,0")              # do something different, for example
 ```
 
 ### C. Read a raw number
 
 ```python
-# Pico
-from machine import ADC
-pot = ADC(26)
-raw = pot.read_u16()             # 0 to 65535
-
-# micro:bit
-from microbit import pin0
-raw = pin0.read_analog()         # 0 to 1023
+# micro:bit: built-in sensors, no wiring
+from microbit import accelerometer, button_a
+x = accelerometer.get_x()        # tilt left or right, near 0 when level
+y = accelerometer.get_y()        # tilt toward you (+) or away (-)
+pressed = button_a.is_pressed()  # True or False
 ```
 
 ### D. Wait a little each time through the loop
 
 ```python
-time.sleep(0.05)                 # Pico (after import time)
-sleep(50)                        # micro:bit (milliseconds)
+sleep(50)                        # milliseconds (from microbit import sleep)
 ```
 
-### E. Ask for one reading, then use the answer
+### E. Ask for one reading, then use the answer (micro:bit)
 
 You send `r:depth`. The pool answers with one line, like `m:depth,0.82`.
 
 ```python
+from microbit import uart, sleep
+uart.init(115200)                      # once, at the top
 print("r:depth")                       # ask once
-line = "m:depth,0.82"                  # what comes back (you read it from the port)
-parts = line.split(",")                # ["m:depth", "0.82"]
-depth = float(parts[1])                # 0.82 as a number
+sleep(200)                             # give the pool a moment to answer
+line = uart.readline()                 # the answer, or None if nothing came
+if line:
+    text = str(line, "utf-8").strip()  # "m:depth,0.82"
+    depth = float(text.split(",")[1])  # 0.82 as a number
 ```
 
 `s:depth` instead keeps the answers coming, but you must send it again every few seconds. Start with `r:`.
 
-### F. Check it before you send it
+### F. Thonny and the pool
 
-```python
-msg = "p:t1,%.2f" % power
-print(msg)                       # run in Thonny first: does it look like section 1?
-```
+- **Test in Thonny.** Build the message in a variable, `print` it, and check it in the Shell before you send it.
+- **Run for the pool.** Flash the program onto the board, close Thonny's Shell or serial window (only one program can hold the port), then click **Connect micro:bit / Pico** in the pool, and choose your micro:bit.
 
-### G. Thonny and the pool
+### G. The sensors you can use
 
-- **Test in Thonny.** Your `print` lines show in the Shell. Check them there first.
-- **Run for the pool.** Save the program on the Pico as `main.py`, close Thonny, unplug and replug, then click **Connect micro:bit / Pico** in the pool.
-
-### H. Pico vs micro:bit
-
-| | Raspberry Pi Pico 2 | micro:bit |
+| What | Code | Notes |
 |---|---|---|
-| Analog read, and its range | `ADC(26).read_u16()`, `0` to `65535` | `pin0.read_analog()`, `0` to `1023` |
-| Analog pins | `GP26`, `GP27`, `GP28` (pins 31, 32, 34) | `pin0`, `pin1`, `pin2` |
-| Sleep | `time.sleep(0.05)` | `sleep(50)` (milliseconds) |
-| Port on a Mac | `/dev/tty.usbmodem*` | `/dev/tty.usbmodem*` |
+| Tilt left or right | `accelerometer.get_x()` | near `0` when level |
+| Tilt toward or away | `accelerometer.get_y()` | away from you is negative |
+| Button A or B | `button_a.is_pressed()` | `True` or `False` |
+| Logo touch | `pin_logo.is_touched()` | micro:bit v2 only |

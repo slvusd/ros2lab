@@ -30,7 +30,7 @@
     main { max-width: none; padding: 0; }
     h1 { font-size: 16pt; } h2 { font-size: 11.5pt; break-after: avoid; }
     table, tr, blockquote, pre { break-inside: avoid; }
-    hr { display: none; } hr + h2 { break-before: page; margin-top: 0; }
+    h2 + p { break-after: avoid; } hr { display: none; } hr + h2 { break-before: page; margin-top: 0; }
     h3 { font-size: 10.5pt; margin: .5rem 0 .15rem; } pre { font-size: 9pt; padding: .2rem .4rem; margin: .2rem 0; } h3 { break-after: avoid; }
     th, blockquote { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
