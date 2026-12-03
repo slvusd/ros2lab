@@ -65,6 +65,15 @@ test("subscribing makes the sim write m: lines to the device", async () => {
   assert.match(r.written[0], /^m:depth,\d+\.\d\d\n$/);
 });
 
+test("r: asks once: the sim writes one m: line and then nothing more", async () => {
+  const r = await rig();
+  await r.click(); await tick();
+  r.device.send("r:depth\n"); await tick();
+  r.link.tick(performance.now() + 100); r.link.tick(performance.now() + 400); await tick();
+  assert.equal(r.written.length, 1);
+  assert.match(r.written[0], /^m:depth,\d+\.\d\d\n$/);
+});
+
 test("unplugging stops the thrusters and resets the button", async () => {
   const r = await rig();
   await r.click(); await tick();

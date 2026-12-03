@@ -4,16 +4,18 @@
 //   device -> sim   p:t1,0.5   thruster 1 ... t8 (-1..1): as many as the ROV has (3, 4, 6 or 8; a thruster it does not have is ignored)      p:claw,1   claw (0 closed .. 1 open)
 //                   p:wrist,0.5   the claw's roll (-1 .. 1; 0 = jaws open sideways, 1 = a quarter turn)
 //                   p:tool,nose   p:reset,1                 s:depth    "send me depth" (repeat every few seconds)
+//                   r:depth    "send me depth ONCE, now" (the easy one to start with; nothing to repeat. This page's own addition: ROS2 has no r:)
 //   sim -> device   m:depth,0.82   m:heading,90.0   m:pitch,-1.5   m:accel,0.00,0.00,9.81   m:speed,0.12
-//                   (only for channels the device subscribed to; every line <= 32 bytes so it also fits a radio packet)
+//                   (only for channels the device subscribed to with s:, or asked for with r:; every line <= 32 bytes so it also fits a radio packet)
 //
 // Safety: a thruster command from the device stays until a new one arrives (like ROS), BUT when the link goes away
 // (cable pulled, port closed) all four thrusters are set to zero. Slow, one line at a time, so a small micro:bit receive buffer
-// is never flooded. Anything that is not a valid p: / s: line (boot noise, debug prints, half a line) is ignored.
+// is never flooded. Anything that is not a valid p: / s: / r: line (boot noise, debug prints, half a line) is ignored.
 export const SUB_TTL_MS = 15000;          // a subscription lapses this long after the device's last s:<name>
 export const MIN_GAP_MS = 60;             // at most one line to the device per this long (about 16 lines a second)
 export const KEEPALIVE_MS = 1000;         // an unchanged value is repeated this often
 export const MAX_LINE = 32;
+export const MAX_REQUESTS = 8;            // r: requests waiting for their turn; more are dropped, so a flood of r: cannot pile up
 
 /** Same rule as the Python bridge: lower-case, anything but a-z 0-9 _ becomes _, no leading digit. */
 export function cleanName(name) {
@@ -57,6 +59,7 @@ export class DeviceLink {
     this.send = null;                // set by the transport: (line) => void. null = no device connected
     this.subs = new Map();           // channel -> time (ms) the subscription lapses
     this.lastSent = new Map();       // channel -> [time, text]
+    this.requests = [];              // channels asked for once with r:, answered in order, one line per MIN_GAP_MS
     this.lastAny = -1e9;
     this.turn = 0;                   // round-robin start, so every subscribed channel gets its turn
     this.onActivity = null;          // optional (direction, line) => void, for the on-page log
@@ -77,6 +80,12 @@ export class DeviceLink {
       if (!name) return false;
       if (name in CHANNELS) this.subs.set(name, now + SUB_TTL_MS);
       return true;                     // understood, even when it is a channel the sim does not have
+    }
+    if (line.startsWith("r:")) {
+      const name = cleanName(line.slice(2));
+      if (!name) return false;
+      if (name in CHANNELS && !this.requests.includes(name) && this.requests.length < MAX_REQUESTS) this.requests.push(name);
+      return true;                     // understood, even when it is a channel the sim does not have (that one is never answered)
     }
     if (!line.startsWith("p:")) return false;
     const comma = line.indexOf(",");
@@ -110,7 +119,20 @@ export class DeviceLink {
 
   /** Call often (every frame is fine). Sends at most ONE line, and only if a device is connected and subscribed. */
   tick(now) {
-    if (!this.send || now - this.lastAny < MIN_GAP_MS || this.subs.size === 0) return null;
+    if (!this.send || now - this.lastAny < MIN_GAP_MS) return null;
+    while (this.requests.length) {                                // a one-time r: request goes first, and needs no subscription
+      const name = this.requests.shift();
+      const text = CHANNELS[name].value(this.world.state());
+      if (text === null) continue;
+      const line = `m:${name},${text}`;
+      if (line.length > MAX_LINE) continue;
+      this.lastAny = now;
+      this.stats.out++;
+      this.send(line);
+      if (this.onActivity) this.onActivity("out", line);
+      return line;
+    }
+    if (this.subs.size === 0) return null;
     for (const [name, until] of this.subs) if (now > until) this.subs.delete(name);
     const names = [...this.subs.keys()];
     if (!names.length) return null;
@@ -140,6 +162,7 @@ export class DeviceLink {
   disconnected() {
     this.send = null;
     this.subs.clear();
+    this.requests.length = 0;
     this.lastSent.clear();
     for (const k of Object.keys(this.world.rov.cmd)) this.world.rov.set_cmd(k, 0);
   }

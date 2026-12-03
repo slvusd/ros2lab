@@ -85,7 +85,7 @@ each setting is also a plain address option: `controls=all|h|h-hidden` (all keys
 
 **Drive it from a micro:bit or Pico (browser version, Chrome / Edge / Chromebook):** plug the board in with USB, click
 *Connect micro:bit / Pico*, choose the board. The board then just `print()`s lines like `p:t1,0.5` (the protocol is in
-`docs/PROTOCOL.md`; examples: `examples/microbit_tilt.py` drives by tilting a micro:bit, `examples/pico_throttle.py` uses a dial).
+`docs/PROTOCOL.md`; `r:depth` asks for one reading, `s:depth` keeps them coming; examples: `examples/microbit_tilt.py` drives by tilting a micro:bit, `examples/pico_throttle.py` uses a dial).
 The keyboard and the board can both be used: for each thruster the last new value wins. Unplug the board and the thrusters stop.
 Only one program can use a USB port at a time (close MakeCode / Thonny / another tab). Needs `https://` or `http://localhost`;
 a school-managed Chromebook may have Web Serial turned off by policy. The micro:bit radio gateway (`nodes/microbit/gateway.py`) also works:

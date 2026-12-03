@@ -8,9 +8,11 @@ string splitting.
 |---|---|---|---|
 | `p:` publish | `p:temp,23.5` | device -> Mac | publish a value on channel `temp` |
 | `s:` subscribe | `s:led` | device -> Mac | "send me messages for channel `led`" |
+| `r:` request | `r:depth` | device -> Mac | "send me channel `depth` **once**, now" (answered with one `m:` line) |
 | `m:` message | `m:led,1` | Mac -> device | a value for channel `led` |
 
 Rules
+- `r:` is **only in the browser ROV pool**, not in ROS2 (there a node subscribes). It is the easy first step: ask, read one `m:` line, no repeating needed. The ROS bridge ignores it.
 - Channel names: lower-case letters, digits and `_`, not starting with a digit
   (the Mac bridge cleans other names up, e.g. `Bad Name!` -> `bad_name_`).
 - Value = everything after the **first** comma. Numbers and text only.

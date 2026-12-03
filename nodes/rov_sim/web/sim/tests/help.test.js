@@ -14,6 +14,7 @@ const html = render(md);
 test("every reading the pool can send is documented (with its s: line and its m: line)", () => {
   for (const name of Object.keys(CHANNELS)) {
     assert.ok(md.includes(`\`s:${name}\``), `help.md does not mention s:${name}`);
+    assert.ok(md.includes(`\`r:${name}\``), `help.md does not mention r:${name}`);
     assert.ok(md.includes(`m:${name},`), `help.md does not show an m:${name}, line`);
   }
 });
@@ -44,7 +45,7 @@ test("every internal link points at a heading that exists", () => {
 test("every example line in the help is understood by the real protocol code", () => {
   const world = new World(), link = new DeviceLink(world);
   world.rov.set_layout(8);                                  // (t5 ... t8 only exist with 8 thrusters)
-  const quoted = [...md.matchAll(/["`]((?:p|s):[a-z0-9_]+(?:,[^"`]*)?)["`]/g)].map((m) => m[1]).filter((l) => !l.endsWith(","));   // ("p:t1," + str(power) is built at run time)
+  const quoted = [...md.matchAll(/["`]((?:p|s|r):[a-z0-9_]+(?:,[^"`]*)?)["`]/g)].map((m) => m[1]).filter((l) => !l.endsWith(","));   // ("p:t1," + str(power) is built at run time)
   assert.ok(quoted.length >= 10, `expected many example lines, found ${quoted.length}`);
   for (const line of quoted) assert.ok(link.onLine(line, 0), `the example line ${JSON.stringify(line)} is not understood`);
   for (const line of ["p:t1,1", "p:t1,-1", "p:t1,0"]) assert.ok(link.onLine(line, 0), line);       // what the first program builds

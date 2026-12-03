@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handout</title>
+<style>
+  :root { --bg: #f6fafc; --fg: #14232e; --muted: #4a6272; --accent: #1d6f9f; --card: #ffffff; --line: #cfdde6; --code: #eaf1f5; --strip: #e6e6e6; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  .top { display: flex; gap: 1rem; align-items: center; padding: .6rem 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .top a, .top button { color: var(--accent); font: 600 1rem inherit; text-decoration: none; background: none; border: 0; cursor: pointer; padding: 0; }
+  .top .sp { flex: 1; }
+  main { max-width: 52rem; margin: 0 auto; padding: 1rem 16px 3rem; background: var(--card); }
+  h1 { font-size: 1.7rem; margin: .4rem 0; } h2 { font-size: 1.15rem; margin: 1.1rem 0 .3rem; padding-bottom: .1rem; border-bottom: 2px solid var(--fg); }
+  p { margin: .4rem 0; } li { margin: .1rem 0; }
+  code { font: .92em "Courier New", Courier, monospace; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+  th, td { border: 1px solid #888; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+  th { background: var(--strip); }
+  td.write { height: 2.6rem; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 1.25rem, #aaa 1.25rem, #aaa calc(1.25rem + 1px)); }
+  blockquote { display: inline-block; vertical-align: top; box-sizing: border-box; width: calc(33.3% - 8px); margin: 2px 4px; padding: .3rem .5rem; background: var(--strip); font-size: .85rem; }
+  @media print {
+    @page { size: letter; margin: .4in; }
+    body { background: #fff; font-size: 9.5pt; line-height: 1.28; }
+    p { margin: .25rem 0; } li { margin: 0; } ul { margin: .25rem 0; padding-left: 1.2rem; }
+    table { margin: .3rem 0; } th, td { padding: .12rem .4rem; }
+    td.write { height: 2.1rem; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 1rem, #aaa 1rem, #aaa calc(1rem + 1px)); }
+    h2 { margin: .5rem 0 .15rem; } blockquote { font-size: 8pt; line-height: 1.2; padding: .15rem .35rem; width: calc(19% - 6px); margin: 2px 2px; }
+    .top { display: none; }
+    main { max-width: none; padding: 0; }
+    h1 { font-size: 16pt; } h2 { font-size: 11.5pt; break-after: avoid; }
+    table, tr, blockquote, pre { break-inside: avoid; }
+    hr { display: none; } hr + h2 { break-before: page; margin-top: 0; }
+    h3 { font-size: 10.5pt; margin: .5rem 0 .15rem; } pre { font-size: 9pt; padding: .2rem .4rem; margin: .2rem 0; } h3 { break-after: avoid; }
+    th, blockquote { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">&larr; Back to the pool</a><a href="help.html#microcontrollers">Help</a><span class="sp"></span><button id="print">Print</button></div>
+<main id="doc">Loading...</main>
+<script type="module">
+import { render } from "./mdrender.js";
+import { HANDOUTS } from "./handouts/index.js";
+const doc = document.getElementById("doc");
+const key = new URLSearchParams(location.search).get("doc");
+try {
+  const file = HANDOUTS[key];
+  if (!file) { doc.innerHTML = "<h1>Handouts</h1><ul>" + Object.entries(HANDOUTS).map(([k]) => `<li><a href="?doc=${k}">${k}</a></li>`).join("") + "</ul>"; }
+  else {
+    const res = await fetch("handouts/" + file, { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status);
+    doc.innerHTML = render(await res.text());                   // render() escapes all HTML in the text
+    doc.querySelectorAll("td").forEach((td) => { if (!td.textContent.trim()) td.classList.add("write"); });   // an empty cell is a place to write
+    doc.querySelectorAll("table").forEach((t) => { const th = [...t.querySelectorAll("th")]; if (th.length === 2 && /answer/i.test(th[1].textContent)) { th[0].style.width = "38%"; } });   // a question column and a wide place to write
+    document.title = doc.querySelector("h1")?.textContent || "Handout";
+  }
+} catch (e) { doc.textContent = "Could not load the handout (" + e.message + ")."; }
+document.getElementById("print").onclick = () => window.print();
+</script>
+</body>
+</html>

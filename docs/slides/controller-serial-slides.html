@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final Project: Controller Serial Protocol -- Slides</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --accent: #2a7ae2;
+    --ink: #1b1f23;
+    --paper: #ffffff;
+    --muted: #57606a;
+    --border: #d0d7de;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #e9edf1;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  #root { height: 100%; }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .stage-outer {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* Fixed-size design canvas, scaled to fit via a JS-computed transform --
+     lets every slide be authored at generous, fixed pixel sizes ("bigger
+     type") without hand-tuning responsive font sizes per breakpoint. */
+  .stage {
+    width: 1280px;
+    background: var(--paper);
+    border-radius: 12px;
+    box-shadow: 0 4px 30px rgba(0,0,0,0.18);
+    padding: 80px 96px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+
+  .stage.ar-16-9 { height: 720px; }
+  .stage.ar-4-3 { height: 960px; }
+
+  .kicker {
+    font-size: 28px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 0 0 18px;
+  }
+
+  .slide-title {
+    font-size: 64px;
+    line-height: 1.1;
+    margin: 0 0 40px;
+    font-weight: 700;
+  }
+
+  .slide-body {
+    font-size: 36px;
+    line-height: 1.5;
+  }
+
+  .slide-body ul {
+    margin: 0;
+    padding-left: 1.1em;
+  }
+
+  .slide-body li {
+    margin-bottom: 22px;
+  }
+
+  .slide-body li:last-child { margin-bottom: 0; }
+
+  .slide-body a {
+    color: var(--accent);
+  }
+
+  .slide-image-row {
+    display: flex;
+    gap: 40px;
+    align-items: center;
+    margin-top: 20px;
+  }
+
+  .slide-image-row img {
+    max-height: 260px;
+    max-width: 620px;
+    flex: 0 1 auto;
+    min-width: 0;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .slide-image-row .slide-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 30px;
+  }
+
+  .slide-image-row .slide-body li {
+    margin-bottom: 16px;
+  }
+
+  .slide-image-stack img {
+    display: block;
+    max-width: 100%;
+    max-height: 240px;
+    margin: 0 auto 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .slide-image-stack .slide-body {
+    font-size: 32px;
+  }
+
+  .depth-nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 14px;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 8px 18px;
+    font-size: 14px;
+    cursor: pointer;
+    z-index: 3;
+  }
+
+  .depth-nav.depth-up {
+    bottom: auto;
+    top: 14px;
+  }
+
+  .depth-nav:hover {
+    background: rgba(0,0,0,0.75);
+  }
+
+  .title-slide {
+    text-align: left;
+    justify-content: center;
+  }
+
+  .title-slide .slide-title {
+    font-size: 76px;
+    margin-bottom: 16px;
+  }
+
+  .title-slide .slide-subtitle {
+    font-size: 34px;
+    color: var(--muted);
+  }
+
+  .challenge-slide {
+    background: #f3edff;
+  }
+
+  .challenge-slide .kicker {
+    color: #6b3fd4;
+  }
+
+  .slide-counter-badge {
+    position: absolute;
+    bottom: 18px;
+    right: 24px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  /* --- Toolbar (not part of the scaled stage, so it stays a readable,
+     fixed size regardless of projector distance / zoom level) --- */
+  .toolbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: #1b1f23;
+    color: #fff;
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+
+  .toolbar button {
+    background: #333a42;
+    color: #fff;
+    border: 1px solid #4a545e;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .toolbar button:hover { background: #444e58; }
+  .toolbar button.active { background: var(--accent); border-color: var(--accent); }
+  .toolbar button:disabled { opacity: 0.4; cursor: default; }
+
+  .toolbar .spacer { flex: 1 1 auto; }
+  .toolbar .counter { min-width: 4.5em; text-align: center; }
+  .toolbar a.back-link { color: #9db8e8; text-decoration: none; font-size: 14px; }
+  .toolbar a.back-link:hover { text-decoration: underline; }
+
+  /* --- Speaker notes panel: docked below the stage, plain readable text,
+     hidden by default so a mirrored/projected display shows a clean deck.
+     Notes on the challenge slide carry the fuller explanation (what Pin
+     vs PWM traps to watch for) -- that reasoning is for the teacher to
+     draw out of the class, not for the projected slide itself. --- */
+  .notes-panel {
+    flex: 0 0 auto;
+    background: #f6f8fa;
+    border-top: 1px solid var(--border);
+    padding: 16px 24px;
+    max-height: 26vh;
+    overflow-y: auto;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  .notes-panel h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .click-zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 30%;
+    cursor: pointer;
+  }
+  .click-zone.left { left: 0; }
+  .click-zone.right { right: 0; }
+
+  /* --- Outline / print-notes view: a plain scrollable page listing every
+     slide with its full speaker notes, meant for printing ahead of class. --- */
+  .outline {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    overflow-y: auto;
+    height: 100%;
+  }
+
+  .outline h1 { margin-bottom: 4px; }
+  .outline .outline-sub { color: var(--muted); margin-top: 0; }
+
+  .outline-slide {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 20px 0;
+    break-inside: avoid;
+  }
+
+  .outline-slide h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+  }
+
+  .outline-slide.outline-nested {
+    margin: 12px 0 12px 32px;
+    background: #f6f8fa;
+    border-style: dashed;
+  }
+
+  .outline-slide h3 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    color: var(--muted);
+  }
+
+  .outline-slide .outline-bullets {
+    color: var(--muted);
+    font-size: 15px;
+    margin: 0 0 14px;
+  }
+
+  .outline-slide .outline-notes {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .outline-slide .outline-notes p:first-child { margin-top: 0; }
+
+  @media print {
+    .toolbar { display: none !important; }
+    .outline { height: auto; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+
+<script type="text/babel" data-type="module">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// Edit this array to change the deck. `bullets` is what students see on the
+// slide (keep it short, they're reading fast); `notes` is only ever shown in
+// the notes panel or the printable outline, so it can be a full paragraph.
+//
+// The challenge slide keeps the lesson page's no-spoiler rule: it names the
+// goal and the tools (Pin vs PWM, three ways to reach leds.py), never the
+// assembled if/elif/elif/else chain. Anything more revealing belongs in
+// `notes`, which only the teacher sees, not projected to the whole room.
+const SLIDES = [
+  {
+    "kind": "title",
+    "kicker": "Final Project",
+    "title": "Your Controller Talks to the ROV",
+    "subtitle": "One line of text at a time, over USB",
+    "notes": "Today: the protocol and the plan, before any controller code. Students who are still finishing ADC can work on the organizer's Raw Readings section first. The point of writing the protocol by hand is that it is the same publish pattern they will meet in ROS2: a topic name and a value."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "The big picture",
+    "title": "Knob In, Thruster Out",
+    "bullets": [
+      "Pot or joystick: a voltage",
+      "Pico or micro:bit: a number, then a line of text",
+      "USB cable: carries the text",
+      "Simulator: turns the text into thrust"
+    ],
+    "notes": "Draw the four boxes on the board with arrows. Ask which step is code the students write (the middle one, entirely) and which is already done (the simulator)."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Serial",
+    "title": "One Line = One Message",
+    "bullets": [
+      "Serial: bytes travel one after another down a wire",
+      "Your messages are plain text",
+      "A newline ends a message",
+      "Same speed on both ends: 115200 baud"
+    ],
+    "notes": "Baud is symbols per second; both ends must agree or you get garbage. The simulator opens the port at 115200 itself, and the Pico and micro:bit both default to it, so students never set it. They only need to know what it means."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "The format",
+    "title": "p:t1,0.5",
+    "bullets": [
+      "p: means publish (a prefix)",
+      "t1 is the channel: thruster 1",
+      "A comma, then the value",
+      "0.5 is half power forward"
+    ],
+    "notes": "Point at each piece. The simulator splits the line at the FIRST comma. In ROS2 terms: the channel is the topic name and the value is the message. Say that out loud once now; it pays off later in the year.",
+    "down": [
+      {
+        "kind": "bullets",
+        "kicker": "Channels",
+        "title": "Which Thruster?",
+        "bullets": [
+          "t1: left (red), t2: right (green)",
+          "t3 and t4: up and down, + is up",
+          "claw: 0 closed to 1 open",
+          "Help page in the simulator has the full list"
+        ],
+        "notes": "Which channels a student needs depends on their ROV setup and project. A thruster the ROV does not have is silently ignored, which is a classic why-does-nothing-happen."
+      }
+    ]
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Three messages",
+    "title": "Forward, Stop, Reverse",
+    "bullets": [
+      "p:t1,1.0 is full forward",
+      "p:t1,0 is stopped",
+      "p:t1,-1.0 is full reverse"
+    ],
+    "notes": "These are exactly the three messages Handout 2 asks them to write out in section 4. The value is just text on the wire: the digits and the minus sign are characters."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "What the simulator does with it",
+    "title": "Be Strict, Be Safe",
+    "bullets": [
+      "Values outside -1 to 1 get clamped",
+      "Not a number? The line is ignored",
+      "Boot messages and debug prints are ignored too",
+      "A thruster keeps its last value"
+    ],
+    "notes": "Ignoring bad lines means a stray print for debugging is harmless, which is what lets them test with print before connecting. 'Keeps its last value' matters: if your program freezes, the thruster keeps going. Unplugging the cable stops all thrusters, but a frozen program does not. That is why a stop message exists."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Pico",
+    "title": "print() Is the Serial Write",
+    "bullets": [
+      "print(\"p:t1,0.5\") goes out over USB",
+      "print adds the newline for you",
+      "Same on the micro:bit",
+      "No library needed"
+    ],
+    "notes": "Because print() ends with a newline, they get the line ending for free on both boards. If they bypass print and use sys.stdout.write, they must add the newline themselves."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Text, not numbers",
+    "title": "Build the String",
+    "bullets": [
+      "\"p:t1,\" + 0.5 is an error",
+      "\"p:t1,\" + str(0.5) works",
+      "\"p:t1,%.2f\" % value rounds neatly",
+      "Keep the whole line short"
+    ],
+    "notes": "The number-plus-string TypeError is the most common mistake of the day. %.2f also keeps lines short and avoids long floats like 0.30000000000000004. Avoid f-strings so the same code works on an older micro:bit MicroPython."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Mapping",
+    "title": "Raw Reading to -1 to 1",
+    "bullets": [
+      "Pico: read_u16() gives 0 to 65535",
+      "micro:bit: read_analog() gives 0 to 1023",
+      "The simulator wants -1 to 1",
+      "Mapping: a range in, a range out"
+    ],
+    "notes": "Do NOT write the function for them. Draw two number lines, one on top of the other, and ask what fraction of the way along the top line a reading sits. Same fraction on the bottom line. Their measured min, middle and max from the organizer replace the textbook numbers, because real pots never reach the full range."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Predict",
+    "title": "Knob in the Middle",
+    "bullets": [
+      "Knob centered: what should you send?",
+      "Raw reads 32000 on a Pico. Is that stopped?",
+      "What does a jittery center do to the ROV?"
+    ],
+    "notes": "Answers: send 0, but only if your own measured middle really maps to 0; a reading that wobbles around the middle makes the thruster twitch. This sets up the stretch goals of a dead zone and smoothing."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Pacing",
+    "title": "Sleep in the Loop",
+    "bullets": [
+      "Add a short sleep each time through",
+      "About 10 to 20 messages a second is plenty",
+      "The simulator handles around 16 lines a second",
+      "No sleep means a flood of lines"
+    ],
+    "notes": "A tight loop can send thousands of lines a second. The receiving side has a small buffer; on a micro:bit especially, flooding gives half lines and lag. A 50 to 100 ms sleep is about right. time.sleep(0.05) on the Pico, sleep(50) from the microbit module."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Data coming back",
+    "title": "Ask Once with r:",
+    "bullets": [
+      "print(\"r:depth\") asks for one reading",
+      "The pool answers: m:depth,0.82",
+      "Ask again whenever you want a fresh one",
+      "Also: heading, pitch, speed, accel"
+    ],
+    "notes": "r: is a feature of our simulator, not ROS2, chosen because it is the most obvious way to start: ask a question, get one answer. In ROS2 a node subscribes and the data keeps coming, which is what s:depth does here (it lapses after 15 seconds, so it must be repeated). On the Pico, read the answer with sys.stdin and select.poll so the program never freezes waiting. Split the reply at the comma and convert with float().",
+    "down": [
+      {
+        "kind": "bullets",
+        "kicker": "Why two ways?",
+        "title": "r: Now, s: Later",
+        "bullets": [
+          "r: is one question, one answer",
+          "s: keeps the answers coming",
+          "s: is the ROS2 way: subscribe",
+          "Start with r:"
+        ],
+        "notes": "Good place for a quick compare: r: is like checking a gauge when you glance at it, s: is like a gauge that updates on its own. Students who later write ROS2 subscribers will recognize s: immediately."
+      }
+    ]
+  },
+  {
+    "kind": "bullets",
+    "kicker": "The usual suspect",
+    "title": "One Program Per Port",
+    "bullets": [
+      "Only one program can hold the USB port",
+      "Close the editor's serial window first",
+      "Then connect from the simulator",
+      "Stuck? Unplug, replug, retry"
+    ],
+    "notes": "In the simulator you click Connect micro:bit / Pico in Chrome and pick the board from a list, so students do not need the /dev/tty.usbmodem name. It is on Handout 1 for those who use a terminal. If the simulator says it could not open the port, the editor is still holding it."
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Plan first",
+    "title": "Before You Write Code",
+    "bullets": [
+      "Fill in the planning organizer",
+      "Measure your raw min, middle and max",
+      "Write your three exact messages",
+      "Print before you send"
+    ],
+    "notes": "Handout 2. Circulate during the planning time and check sections 2 and 4 first: real measured numbers, and three messages that match the format on slide 4.",
+    "down": [
+      {
+        "kind": "bullets",
+        "kicker": "Test order",
+        "title": "Print Before You Send",
+        "bullets": [
+          "1. Raw reading prints to the console",
+          "2. Mapped value prints, center is 0",
+          "3. Full message prints, looks right",
+          "4. Only then, connect the simulator"
+        ],
+        "notes": "Each stage should be demonstrably right before moving on. If the printed message looks right, the only things left to go wrong are the port and the pacing."
+      }
+    ]
+  },
+  {
+    "kind": "bullets",
+    "kicker": "Challenge",
+    "title": "Write a Controller Class",
+    "bullets": [
+      "Attributes: pin, raw min, raw max",
+      "Methods: read, map, send",
+      "What does each method return?",
+      "Plan it on paper first"
+    ],
+    "notes": "No-spoiler rule: show no code. The organizer's section 5 has a Controller box with spaces for attributes and methods. Ask for each method what goes in and what comes out; send may return nothing, and that is a fine answer.",
+    "challenge": true,
+    "down": [
+      {
+        "kind": "bullets",
+        "kicker": "If a group is stuck",
+        "title": "A Nudge, Not the Answer",
+        "bullets": [
+          "Which values never change after setup?",
+          "Which method talks to the hardware?",
+          "Could map be tested with no hardware?"
+        ],
+        "notes": "Guiding questions only. The last one is the real design point: map takes a number and returns a number, so it can be tested by calling it with made-up readings."
+      }
+    ]
+  },
+  {
+    "kind": "title",
+    "title": "Questions?",
+    "subtitle": "Plan it, print it, then send it.",
+    "notes": "Hand out both sheets and get students to the organizer."
+  }
+];
+
+// A bullet is either a plain string, or { text, href } to render as a link
+// (used for pointing straight at the chapter or the Notes page).
+function renderBullets(bullets) {
+  return (
+    <ul>
+      {bullets.map((b, i) => (
+        <li key={i}>{typeof b === "string" ? b : <a href={b.href}>{b.text}</a>}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Stage({ slide, aspect }) {
+  const arClass = aspect === "4:3" ? "ar-4-3" : "ar-16-9";
+  if (slide.kind === "title") {
+    return (
+      <div className={"stage title-slide " + arClass}>
+        {slide.kicker && <p className="kicker">{slide.kicker}</p>}
+        <h1 className="slide-title">{slide.title}</h1>
+        {slide.subtitle && <p className="slide-subtitle">{slide.subtitle}</p>}
+      </div>
+    );
+  }
+  if (slide.kind === "image") {
+    const rowClass = slide.wide ? "slide-image-stack" : "slide-image-row";
+    return (
+      <div className={"stage " + arClass}>
+        <p className="kicker">{slide.kicker}</p>
+        <h1 className="slide-title">{slide.title}</h1>
+        <div className={rowClass}>
+          <img src={slide.image} alt="" />
+          <div className="slide-body">{renderBullets(slide.bullets)}</div>
+        </div>
+      </div>
+    );
+  }
+  const extraClass = slide.challenge ? " challenge-slide" : "";
+  return (
+    <div className={"stage " + arClass + extraClass}>
+      <p className="kicker">{slide.kicker}</p>
+      <h1 className="slide-title">{slide.title}</h1>
+      <div className="slide-body">{renderBullets(slide.bullets)}</div>
+    </div>
+  );
+}
+
+function ScaledStage({ slide, aspect }) {
+  const outerRef = useRef(null);
+  const [scale, setScale] = useState(1);
+  const designW = 1280;
+  const designH = aspect === "4:3" ? 960 : 720;
+
+  useEffect(() => {
+    const el = outerRef.current;
+    if (!el) return;
+    const recompute = () => {
+      const rect = el.getBoundingClientRect();
+      const s = Math.min((rect.width * 0.98) / designW, (rect.height * 0.98) / designH);
+      setScale(s > 0 ? s : 1);
+    };
+    recompute();
+    const ro = new ResizeObserver(recompute);
+    ro.observe(el);
+    window.addEventListener("resize", recompute);
+    return () => { ro.disconnect(); window.removeEventListener("resize", recompute); };
+  }, [designH]);
+
+  return (
+    <div className="stage-outer" ref={outerRef}>
+      <div style={{ transform: `scale(${scale})`, transformOrigin: "center center" }}>
+        <Stage slide={slide} aspect={aspect} />
+      </div>
+    </div>
+  );
+}
+
+function bulletsToText(bullets) {
+  return bullets.map(b => (typeof b === "string" ? b : b.text)).join(" / ");
+}
+
+function OutlineCard({ slide, heading, nested }) {
+  return (
+    <div className={"outline-slide" + (nested ? " outline-nested" : "")}>
+      {nested ? <h3>{heading}</h3> : <h2>{heading}</h2>}
+      {slide.bullets && <p className="outline-bullets">On slide: {bulletsToText(slide.bullets)}</p>}
+      <div className="outline-notes"><p>{slide.notes}</p></div>
+    </div>
+  );
+}
+
+function Outline() {
+  return (
+    <div className="outline">
+      <h1>Final Project: Your Controller Talks to the ROV</h1>
+      <p className="outline-sub">Speaker notes outline. Print this before class if you'd rather have paper than toggle notes on screen. Indented cards are optional "down arrow" detail, skipped by the normal next/prev flow.</p>
+      {SLIDES.map((s, i) => (
+        <React.Fragment key={i}>
+          <OutlineCard slide={s} heading={`${i + 1}. ${s.title}`} />
+          {(s.down || []).map((d, j) => (
+            <OutlineCard slide={d} heading={`Extra: ${d.title}`} nested key={j} />
+          ))}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+// Deep-linking: ?slide=3 opens on that slide (1-indexed, to match the
+// on-screen counter), ?extra=1 additionally drops into that slide's Nth
+// "down" slide if it has any, ?outline=1 opens straight into the
+// speaker-notes outline -- handy for linking straight to a specific slide,
+// or handing a substitute teacher the notes view without them finding the
+// button.
+function initialStateFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const slideParam = parseInt(params.get("slide"), 10);
+  const index = Number.isInteger(slideParam) ? Math.min(Math.max(slideParam - 1, 0), SLIDES.length - 1) : 0;
+  const maxExtra = (SLIDES[index].down || []).length;
+  const extraParam = parseInt(params.get("extra"), 10);
+  const subIndex = Number.isInteger(extraParam) ? Math.min(Math.max(extraParam, 0), maxExtra) : 0;
+  const mode = params.get("outline") ? "outline" : "deck";
+  return { index, subIndex, mode };
+}
+
+function App() {
+  const initial = initialStateFromUrl();
+  const [index, setIndex] = useState(initial.index);
+  const [subIndex, setSubIndex] = useState(initial.subIndex);
+  const [showNotes, setShowNotes] = useState(false);
+  const [aspect, setAspect] = useState("16:9");
+  const [mode, setMode] = useState(initial.mode); // "deck" | "outline"
+
+  const topSlide = SLIDES[index];
+  const downSlides = topSlide.down || [];
+  const slide = subIndex === 0 ? topSlide : downSlides[subIndex - 1];
+
+  const next = useCallback(() => { setIndex(i => Math.min(i + 1, SLIDES.length - 1)); setSubIndex(0); }, []);
+  const prev = useCallback(() => { setIndex(i => Math.max(i - 1, 0)); setSubIndex(0); }, []);
+  const goDown = useCallback(() => setSubIndex(s => Math.min(s + 1, downSlides.length)), [downSlides.length]);
+  const goUp = useCallback(() => setSubIndex(s => Math.max(s - 1, 0)), []);
+
+  useEffect(() => {
+    function onKey(e) {
+      if (mode !== "deck") {
+        if (e.key === "Escape") setMode("deck");
+        return;
+      }
+      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); next(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); goDown(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); goUp(); }
+      else if (e.key === "n" || e.key === "N") setShowNotes(v => !v);
+      else if (e.key === "f" || e.key === "F") toggleFullscreen();
+      else if (e.key === "o" || e.key === "O") setMode("outline");
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode, next, prev, goDown, goUp]);
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen();
+  }
+
+  if (mode === "outline") {
+    return (
+      <div className="app">
+        <div className="toolbar">
+          <span>Final Project</span>
+          <div className="spacer"></div>
+          <button onClick={() => setMode("deck")}>Back to slides (Esc)</button>
+          <button onClick={() => window.print()}>Print</button>
+        </div>
+        <Outline />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <div className="stage-outer" style={{ position: "relative" }}>
+        <ScaledStage slide={slide} aspect={aspect} />
+        <div className="click-zone left" onClick={prev} title="Previous slide"></div>
+        <div className="click-zone right" onClick={next} title="Next slide"></div>
+        {subIndex > 0 && (
+          <button className="depth-nav depth-up" onClick={goUp} title="Back to the main flow">&#9650; Back</button>
+        )}
+        {subIndex < downSlides.length && (
+          <button className="depth-nav depth-down" onClick={goDown} title="More about this slide">&#9660; More</button>
+        )}
+        <div className="slide-counter-badge">
+          {index + 1} / {SLIDES.length}
+          {subIndex > 0 && <span> &middot; extra {subIndex}/{downSlides.length}</span>}
+        </div>
+      </div>
+      {showNotes && (
+        <div className="notes-panel">
+          <h3>Speaker notes</h3>
+          <p>{slide.notes}</p>
+        </div>
+      )}
+      <div className="toolbar">
+        <span>Final Project</span>
+        <div className="spacer"></div>
+        <button onClick={prev} disabled={index === 0}>&larr; Prev</button>
+        <span className="counter">{index + 1} / {SLIDES.length}</span>
+        <button onClick={next} disabled={index === SLIDES.length - 1}>Next &rarr;</button>
+        <button className={showNotes ? "active" : ""} onClick={() => setShowNotes(v => !v)}>Notes (N)</button>
+        <button onClick={() => setMode("outline")}>Print notes (O)</button>
+        <button onClick={() => setAspect(a => a === "16:9" ? "4:3" : "16:9")}>{aspect}</button>
+        <button onClick={toggleFullscreen}>Fullscreen (F)</button>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

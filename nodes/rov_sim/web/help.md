@@ -147,7 +147,8 @@ The link is 115200 baud, and the keyboard and the board work together: for each 
 | Prefix | Example | Direction | Meaning |
 |---|---|---|---|
 | `p:` | `p:t1,0.5` | board to pool | **publish** a value on a channel (here: thruster 1 at half power) |
-| `s:` | `s:depth` | board to pool | **subscribe**: "send me this reading" |
+| `s:` | `s:depth` | board to pool | **subscribe**: "keep sending me this reading" |
+| `r:` | `r:depth` | board to pool | **request**: "send me this reading **once**, now" |
 | `m:` | `m:depth,0.82` | pool to board | a **message**: the reading you asked for |
 
 Channel names are lower case letters, digits and `_`. The value is everything after the first comma. Anything that is not a valid line
@@ -169,19 +170,23 @@ Channel names are lower case letters, digits and `_`. The value is everything af
 
 Values above 1 or below -1 are clamped. A thruster keeps its last value until you send a new one.
 
-**Readings the pool can send** (only after the board sends `s:<name>`; repeat the `s:` line every few seconds, it lapses after 15 s):
+**Readings the pool can send.** There are two ways to ask, and both are answered with the same `m:` line:
 
-| Subscribe with | You receive | Meaning |
+- **`r:<name>` asks once.** Send `r:depth` and one `m:depth,0.82` comes back. Ask again for a newer reading. This is the easy way to start. (`r:` is a feature of this pool; ROS2 has no such thing.)
+- **`s:<name>` subscribes.** After one `s:depth` the pool keeps sending `m:depth,...` lines by itself. Repeat the `s:` line every few seconds, because it lapses after 15 s.
+
+| Ask with | You receive | Meaning |
 |---|---|---|
-| `s:depth` | `m:depth,0.82` | metres below the surface |
-| `s:heading` | `m:heading,90` | degrees, 0 = toward the far end of the pool, counter-clockwise is positive |
-| `s:pitch` | `m:pitch,-1.5` | degrees, nose **down** is positive |
-| `s:accel` | `m:accel,0.00,0.00,9.81` | accelerometer in m/s², with gravity (x forward, y left, z up) |
-| `s:speed` | `m:speed,0.12` | metres per second |
+| `r:depth` or `s:depth` | `m:depth,0.82` | metres below the surface |
+| `r:heading` or `s:heading` | `m:heading,90` | degrees, 0 = toward the far end of the pool, counter-clockwise is positive |
+| `r:pitch` or `s:pitch` | `m:pitch,-1.5` | degrees, nose **down** is positive |
+| `r:accel` or `s:accel` | `m:accel,0.00,0.00,9.81` | accelerometer in m/s², with gravity (x forward, y left, z up) |
+| `r:speed` or `s:speed` | `m:speed,0.12` | metres per second |
 
 ### Rules that keep it safe {#rules}
 
 - The pool sends at most one line at a time, about 16 a second, each at most 32 bytes, and only changed values (plus a reminder every second).
+- An `r:` request is answered once, with the current value, even if it has not changed. Up to 8 requests can wait their turn; asking for the same channel twice before it is answered counts once.
 - A micro:bit has a small receive buffer: read the serial input often, and throw away anything you do not need.
 - When the link breaks, the thrusters stop. A board that simply **stops talking** (its program froze) does *not* stop them, as with a real controller: send `p:t1,0` yourself.
 
@@ -216,7 +221,25 @@ while True:
     sleep(100)
 ```
 
-Read the depth back (ask for it, then look at each line that arrives):
+Read the depth **once** with `r:` (this MicroPython program has **not been tried on real hardware yet**). Press button A to ask; the answer arrives as a line you read with `uart`:
+
+```python
+from microbit import uart, display, button_a, sleep
+
+uart.init(115200)
+while True:
+    if button_a.was_pressed():
+        print("r:depth")                  # ask once
+    line = uart.readline()
+    if line:
+        text = str(line, "utf-8").strip()
+        if text.startswith("m:depth,"):
+            depth = float(text.split(",")[1])
+            display.show(int(depth * 5))  # a bigger number the deeper it is
+    sleep(20)
+```
+
+Or keep the readings coming with `s:` (ask again every few seconds, and look at each line that arrives):
 
 ```python
 from microbit import uart, display, sleep, running_time
@@ -236,7 +259,21 @@ while True:
     sleep(20)
 ```
 
-On a Pico (MicroPython) the same lines go through `print()` and `sys.stdin`; the repository has ready-made examples in
+On a Pico (MicroPython) the same lines go through `print()` and `sys.stdin`. To read one answer without freezing if none comes, check for input first (not tried on real hardware yet):
+
+```python
+import sys, time, select
+
+poller = select.poll()
+poller.register(sys.stdin, select.POLLIN)
+print("r:depth")                         # ask once
+time.sleep(0.2)
+if poller.poll(0):                        # a line is waiting
+    line = sys.stdin.readline().strip()   # for example m:depth,0.82
+    depth = float(line.split(",")[1])
+```
+
+The repository has ready-made examples in
 `nodes/rov_sim/examples/`: `microbit_tilt.py` (steer by tilting the micro:bit) and `pico_throttle.py` (a dial for power, a button to dive).
 
 A micro:bit that talks over the **radio** can use the same lines through a gateway micro:bit plugged into the computer
@@ -251,6 +288,8 @@ A micro:bit that talks over the **radio** can use the same lines through a gatew
 | The board does not appear in the list | use a data USB cable (not charge-only); Shift-click to list every device |
 | Nothing moves | look at the log: do the `p:` lines arrive? Is the value between -1 and 1? Is a program still `print`ing text that is not a line? |
 | It moves, then stops by itself | the cable came loose, or the board reset: the thrusters stop when the link breaks |
+
+Printable handouts for a class project: the [serial protocol cheat sheet](handout.html?doc=cheatsheet) and the [final project planning organizer](handout.html?doc=planner) (each has a Print button).
 
 ## Page options and settings {#options}
 
