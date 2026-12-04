@@ -61,20 +61,43 @@ class RovJoy(Node):
 
     def on_joy(self, m):
         g = self.get_parameter
+        # Helpers. m.axes is a list of numbers from -1 to +1, one per stick direction. ax(i) reads axis number i
+        # (0.0 if this controller has no such axis); bt(i) does the same for buttons (0 = up, 1 = pressed).
         ax = lambda i: m.axes[i] if 0 <= i < len(m.axes) else 0.0
         bt = lambda i: m.buttons[i] if 0 <= i < len(m.buttons) else 0
-
+        # s("invert_x") is the sign flip for a controller whose stick reads the other way: -1 if that parameter is true, else +1.
         s = lambda inv: -1.0 if g(inv).value else 1.0
-        fwd = -dead(ax(g("axis_forward").value), FORWARD_DEAD) * s("invert_forward")      # up = negative = forward
-        turn = dead(ax(g("axis_turn").value), TURN_DEAD) * s("invert_turn")               # right = positive
+
+        # ---- 1. Read the left stick as two numbers, each -1 .. +1 --------------------------------------------------
+        # dead(v, d) first ignores a stick that is nearly centred (a resting stick reads 0.02, not 0.0), then rescales
+        # what is left so it still reaches 1.0 at full travel. E.g. dead(0.5, 0.15) = (0.5 - 0.15) / 0.85 = 0.41.
+        # On most controllers pushing a stick UP reads NEGATIVE, so forward needs a minus sign: stick up -> fwd > 0.
+        fwd = -dead(ax(g("axis_forward").value), FORWARD_DEAD) * s("invert_forward")      # +1 full forward, -1 full reverse
+        # Pushing RIGHT reads positive, so turn > 0 means "turn right". TURN_DEAD is bigger than FORWARD_DEAD,
+        # so a stick that is only a little off to the side still drives straight instead of wandering.
+        turn = dead(ax(g("axis_turn").value), TURN_DEAD) * s("invert_turn")               # +1 full right, -1 full left
+        # Like a car: going backward, "right" should swing the tail right, which steers the ROV's nose left,
+        # so the turn flips sign. (Sitting still, fwd == 0, there is no flip: left/right pivots on the spot.)
         if fwd < 0:
-            turn = -turn                                                                  # reverse steering like a car
+            turn = -turn
+        # The right stick's up/down works the same way (up = negative on the controller, so the minus sign) and
+        # drives both vertical thrusters together: +1 rises, -1 dives.
         up = -dead(ax(g("axis_up").value), FORWARD_DEAD) * s("invert_up")
 
-        # thrusters: t1 left, t2 right; to turn right the left thruster works harder
+        # ---- 2. Mix them into the four thrusters (send() clips each value to -1 .. +1) -----------------------------
+        # t1 is the LEFT horizontal thruster and t2 the RIGHT. Equal values drive straight; a difference turns the ROV
+        # toward the slower side. So to turn right, the left thruster works harder and the right one backs off:
+        #   t1 = fwd + turn      t2 = fwd - turn
+        # Examples (fwd, turn -> t1, t2):
+        #   (0.5,  0.0) -> 0.5, 0.5     straight ahead at half speed
+        #   (0.5,  0.3) -> 0.8, 0.2     ahead, curving right
+        #   (0.0,  1.0) -> 1.0, -1.0    pivot right on the spot (left thruster forward, right thruster reverse)
+        #   (1.0,  1.0) -> 2.0, 0.0     clipped to 1.0, 0.0: full speed ahead turning right costs some forward speed
+        #   (-0.5, -0.3) -> -0.8, -0.2  reversing with the stick pushed right: the flip above turned +0.3 into -0.3,
+        #                               so the left thruster backs harder and the nose swings LEFT, like a car in reverse
         self.send(0, fwd + turn)
         self.send(1, fwd - turn)
-        self.send(2, up)
+        self.send(2, up)                              # t3, t4: the vertical thrusters, the same value (rise / dive together)
         self.send(3, up)
 
         now = self.get_clock().now()
