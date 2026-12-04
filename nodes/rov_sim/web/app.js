@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { GAME_KEYS, SWITCHES, MOUSE_STICK_PX, computeCommand, mouseStickFrom, wheelStrafe, switchPositions, switchValues } from "./controls.js";
 import { MAX_RINGS, parseConfig, toQuery, poolSizeText, startView } from "./config.js";
+import { codeMode } from "./code.js";
 import { layoutFor } from "./sim/physics.js";
 import { deckEye, nearestSide } from "./deckcam.js";                      // (the thruster layouts: the same table the server uses; the state carries its own)
 
@@ -18,6 +19,7 @@ async function pickBackend() {
   return server ? import("./backend-net.js") : import("./backend-local.js");
 }
 const backend = await pickBackend();
+const codeOn = codeMode(location.search);                 // ?code=on: CODE MODE, only the student's Python program (code.js) drives the thrusters: every key, the switch box, the sticks, Alt + mouse and a game controller are switched off here
 const cfg = parseConfig(location.search);                 // ?controls= ?camera= ... and ?config (see config.js); the pool, rings and fish are read by backend-local.js
 if (cfg.controls === "h-hidden") document.body.classList.add("bare");      // H-circuit only, and every other control hidden (CSS: body.bare)
 
@@ -775,6 +777,8 @@ let lastMsg = 0;
   if (!f.claw) { const c = $("claw"); if (c && !f.rings) c.parentElement.style.display = "none"; }
 }
 backend.connect(handleState);
+if (codeOn) import("./code.js").then((m) => m.setupCode({ backend, getState: () => state, toast })).catch((e) => { console.error(e); toast("The code window failed to load: " + e.message); });
+{ const b = $("codebtn"); b.classList.toggle("on", codeOn); b.addEventListener("click", () => { const u = new URL(location.href); if (codeOn) u.searchParams.delete("code"); else u.searchParams.set("code", "on"); location.href = u.href; }); }     // the Code button reloads the page in or out of code mode
 if (backend.features.serial && backend.link) {          // micro:bit / Pico over USB (browser version only; with the Python sim use nodes/serial_bridge)
   $("serial").style.display = "";
   import("./serial.js").then((m) => m.setupSerial({ link: backend.link, button: $("serial"), panel: $("seriallog") })).catch(() => { $("serial").style.display = "none"; });
@@ -930,11 +934,11 @@ window.addEventListener("mousemove", (e) => {
   if (JSON.stringify(s) !== JSON.stringify(mouseStick)) { mouseStick = s; sendCommand(); }
   drawStick();
 });
-window.addEventListener("keydown", (e) => { if ((e.code === "AltLeft" || e.code === "AltRight") && state.keys && !document.getElementById("configui")) { e.preventDefault(); altStick(true); } });
+window.addEventListener("keydown", (e) => { if ((e.code === "AltLeft" || e.code === "AltRight") && state.keys && !codeOn && !document.getElementById("configui")) { e.preventDefault(); altStick(true); } });
 window.addEventListener("keyup", (e) => { if (e.code === "AltLeft" || e.code === "AltRight") altStick(false); });
 window.addEventListener("blur", () => altStick(false));
 window.addEventListener("wheel", (e) => {                                                          // Alt + a two-finger swipe left / right: slide sideways. With Alt down the wheel never zooms the view
-  if (!e.altKey || !state.keys || document.getElementById("configui")) return;
+  if (!e.altKey || !state.keys || codeOn || document.getElementById("configui")) return;
   e.preventDefault(); e.stopPropagation();                                                         // (a swipe is never perfectly sideways: all of it is ours, or the little up / down part would zoom)
   const now = performance.now();
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) && now - wheelAt > 250) return;                      // a mostly up / down scroll that is not part of a sideways swipe: nothing
@@ -946,12 +950,14 @@ window.addEventListener("wheel", (e) => {                                       
 let gamepadMod = null, padAnalog = null, padKey = "", padSeen = false, padA = false, padX = false;      // a game controller (gamepad.js, optional): its sticks are added to the keys' command
 import("./gamepad.js").then((m) => { gamepadMod = m; }).catch(() => { /* no gamepad support */ });
 function sendCommand() {
+  if (codeOn) return;                                         // (code mode: the program sends the commands, not the page)
   const body = JSON.stringify(computeCommand(held, pointerSw, clawCmd, { hOnly, thrusters: state.thrusters || 4, analog: withMouse(padAnalog), wrist: wristCmd }));
   if (body === lastSent) return;
   lastSent = body;
   backend.cmd(JSON.parse(body));
 }
 window.addEventListener("keydown", (e) => {
+  if (codeOn) return;                                                  // code mode: no key does anything here (the code window has the keyboard)
   if (document.getElementById("configui")) return;                    // the ?config panel is open: typing in it must not drive the ROV
   if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.code === "KeyL" || e.code === "KeyW" || e.code === "KeyD" || e.code === "Period")) {      // Ctrl + L / W / D (Ctrl + . also widens): the pool grows (never shrinks), the ROV stays where it is
     e.preventDefault();
@@ -1035,7 +1041,7 @@ swEls.forEach((el, i) => {
     set(d > 0.12 ? 1 : d < -0.12 ? -1 : 0);
   };
   let down = false;
-  slot.addEventListener("pointerdown", (e) => { if (!state.keys) return; down = true; slot.setPointerCapture(e.pointerId); fromPointer(e); e.preventDefault(); });
+  slot.addEventListener("pointerdown", (e) => { if (!state.keys || codeOn) return; down = true; slot.setPointerCapture(e.pointerId); fromPointer(e); e.preventDefault(); });
   slot.addEventListener("pointermove", (e) => { if (down) fromPointer(e); });
   const release = () => { down = false; set(0); };
   slot.addEventListener("pointerup", release);
@@ -1096,7 +1102,7 @@ const joys = [1, 2].map((n) => {
     move(x, y);
   };
   const release = () => { if (!j.down) return; j.down = false; pad.classList.remove("drag"); move(0, 0); };   // springs back
-  pad.addEventListener("pointerdown", (e) => { j.down = true; pad.setPointerCapture(e.pointerId); pad.classList.add("drag"); fromPointer(e); });
+  pad.addEventListener("pointerdown", (e) => { if (codeOn) return; j.down = true; pad.setPointerCapture(e.pointerId); pad.classList.add("drag"); fromPointer(e); });
   pad.addEventListener("pointermove", (e) => { if (j.down) fromPointer(e); });
   pad.addEventListener("pointerup", release);
   pad.addEventListener("pointercancel", release);
@@ -1310,7 +1316,7 @@ function frame(now) {
     const g = gamepadMod.readPads();
     if (g && !padSeen) { padSeen = true; toast(`Gamepad connected: ${g.id}${g.standard ? "" : " (not the standard layout: some buttons may differ)"}`); }
     else if (!g && padSeen) { padSeen = false; toast("Gamepad disconnected"); }
-    const live = !!g && !!state.keys && !eelDead() && !(missionHud && missionHud.modal);
+    const live = !!g && !!state.keys && !codeOn && !eelDead() && !(missionHud && missionHud.modal);
     const an = live ? { fwd: g.fwd, turn: g.turn, up: g.up, strafe: g.strafe } : null, key = an ? JSON.stringify(an) : "";
     if (key !== padKey) { padKey = key; padAnalog = an; sendCommand(); }
     if (live) {
