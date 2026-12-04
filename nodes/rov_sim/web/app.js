@@ -12,7 +12,9 @@ import { deckEye, nearestSide } from "./deckcam.js";                      // (th
 async function pickBackend() {
   const want = new URLSearchParams(location.search).get("mode");
   let server = want === "server";
-  if (!want) { try { server = (await fetch("ping", { cache: "no-store" })).ok; } catch (e) { server = false; } }
+  let bridge = want === "bridge";
+  if (!want) { try { const r = await fetch("ping", { cache: "no-store" }); server = r.ok; bridge = server && (await r.text()) === "rov_bridge"; } catch (e) { server = false; } }   // rov_bridge.py: the sim runs in this page, ROS is connected to it
+  if (bridge) return import("./backend-bridge.js");
   return server ? import("./backend-net.js") : import("./backend-local.js");
 }
 const backend = await pickBackend();
