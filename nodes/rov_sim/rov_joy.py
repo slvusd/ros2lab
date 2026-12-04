@@ -3,7 +3,7 @@
 # rov_joy.py — drive the ROV with a real game controller (ROS 2 joy_node -> /sim/t1..t4)
 # =============================================================================
 # Run (three terminals, each after `source mac/env.sh`):
-#   1. python nodes/rov_sim/rov_sim.py                     the pool   (http://localhost:8000)
+#   1. python nodes/rov_sim/rov_bridge.py                  the pool   (http://localhost:8000; keep that tab visible)
 #   2. ros2 run joy joy_node                               reads the controller, publishes /joy
 #   3. python nodes/rov_sim/rov_joy.py                     turns /joy into thruster commands
 # Or all at once:  ros2 launch launch/rov_joy.launch.py
